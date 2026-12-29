@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="paper">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ClauseFork — Zero-Secret Spec-to-Code Drift Auditor</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div id="cold-wake-banner" class="banner hidden">Waking Fly.io Sprite <code>hackmas-agent</code>…</div>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="dot" id="sprite-dot"></span>
+      <div>
+        <h1>ClauseFork</h1>
+        <p class="subtitle">Zero-Secret Spec-to-Code Drift Auditor · Fly.io Sprites 2</p>
+      </div>
+    </div>
+    <div class="actions">
+      <button id="btn-demo" class="btn primary" title="Shortcut: D">1-Click Judge Demo ($0)</button>
+      <button id="btn-live" class="btn">Run Live 5-Connector Audit</button>
+      <button id="btn-voice" class="btn subtle">Voice Scope (nova-3)</button>
+      <button id="btn-theme" class="btn subtle">Ink / Paper</button>
+      <a class="btn subtle" href="https://github.com/GaneshEiGo/clausefork" target="_blank" rel="noopener">GitHub</a>
+    </div>
+  </header>
+
+  <main class="container">
+    <section id="judge-summary" class="kpi-strip"></section>
+
+    <section id="voice-drawer" class="card hidden">
+      <div class="card-head">
+        <h2>Deepgram <code>nova-3</code> Reviewer Voice Directive</h2>
+        <span class="badge">Buffered HTTP · Cached</span>
+      </div>
+      <div class="voice-controls">
+        <button class="btn subtle" data-sample="focus_idempotency">Sample 1: Focus Idempotency (FIN-SEC-02)</button>
+        <button class="btn subtle" data-sample="focus_pii">Sample 2: Focus PAN Redaction (FIN-SEC-03)</button>
+        <input type="file" id="voice-file" accept="audio/*" />
+        <button id="btn-upload-voice" class="btn">Transcribe Audio</button>
+      </div>
+      <div id="voice-status" class="mono small"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Panel A — Live "Zero Secrets in VM" Attestation &amp; 5 Connectors</h2>
+        <div class="inline-actions">
+          <button id="btn-rescan" class="btn subtle">Re-Ping Connectors</button>
+          <button id="btn-exfil" class="btn danger">Run Exfiltration Probe</button>
+        </div>
+      </div>
+      <div id="proof-panel">Loading attestation…</div>
+      <pre id="exfil-output" class="codebox hidden"></pre>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Panel B — Pipeline State Rail &amp; Calibrated Compliance Matrix</h2>
+        <span id="run-meta" class="mono small"></span>
+      </div>
+      <div id="state-rail" class="rail"></div>
+      <div id="findings-table"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <h2>Panel C — Sandbox Patch &amp; Rollback Theater (Real <code>pytest</code>)</h2>
+        <div class="inline-actions">
+          <a id="btn-diff" class="btn subtle" href="#">Download .diff</a>
+          <a id="btn-zip" class="btn subtle" href="#">Download Dossier .zip</a>
+        </div>
+      </div>
+      <div id="patch-theater"></div>
+    </section>
+
+    <section class="grid-2">
+      <div class="card">
+        <div class="card-head">
+          <h2>Panel D — Deepgram Briefing &amp; Box Dossier</h2>
+          <span id="audio-badge" class="badge">aura-2-thalia-en</span>
+        </div>
+        <div id="briefing-panel"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Panel E — Browser SHA-256 Hash Chain Verifier</h2>
+          <div class="inline-actions">
+            <button id="btn-verify-chain" class="btn subtle" title="Shortcut: V">Verify in Browser</button>
+            <button id="btn-tamper" class="btn danger">Simulate 1-Byte Tamper</button>
+          </div>
+        </div>
+        <div id="chain-verdict" class="verdict"></div>
+        <div id="chain-log" class="chain-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>
