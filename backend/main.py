@@ -58,7 +58,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     frontend_dir = cfg.repo_root / "frontend"
     if frontend_dir.exists():
+        css_dir = frontend_dir / "css"
+        js_dir = frontend_dir / "js"
+        if css_dir.exists():
+            app.mount("/css", StaticFiles(directory=str(css_dir)), name="css")
+        if js_dir.exists():
+            app.mount("/js", StaticFiles(directory=str(js_dir)), name="js")
         app.mount("/static", StaticFiles(directory=str(frontend_dir)), name="static")
+
+        @app.get("/favicon.ico", include_in_schema=False)
+        async def serve_favicon() -> Response:
+            return Response(status_code=204)
 
         @app.get("/", include_in_schema=False)
         async def serve_index() -> FileResponse:
