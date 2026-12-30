@@ -150,7 +150,7 @@ class GeminiClient:
                 path="/v1beta/decisions",
                 json_body={
                     "model": DECISIONS_MODEL,
-                    "context": context_block,
+                    "input": context_block,
                     "questions": {
                         "is_violation": {
                             "instructions": "Does the code clearly violate the policy clause?",
@@ -203,7 +203,7 @@ class GeminiClient:
             connector="gemini",
             base_url=url,
             method="POST",
-            path=f"/v1beta/models/{PRO_MODEL}:generateContent",
+            path="/v1beta/models/gemini-3-flash-preview:generateContent",
             json_body={
                 "contents": [{"role": "user", "parts": [{"text": prompt}]}],
                 "generationConfig": {
@@ -229,7 +229,7 @@ class GeminiClient:
             sev = "HIGH"
         ev_bp = max(100, min(500, int(round(float(parsed.get("evidence_score", 3.5)) * 100))))
         result = {
-            "decision_model": f"{PRO_MODEL}:fallback",
+            "decision_model": "gemini-3-flash-preview:fallback",
             "execution_origin": "LIVE_GATEWAY",
             "gateway_called": True,
             "p_violation_bp": p_bp,

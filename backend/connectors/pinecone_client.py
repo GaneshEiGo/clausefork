@@ -36,6 +36,7 @@ def build_pinecone_document(clause: PolicyClause, run_tag: str) -> dict[str, Any
         "_id": f"{run_tag}:{clause.clause_id}",
         "clause_id": clause.clause_id,
         "title": clause.title,
+        "chunk_text": clause.body,
         "body": clause.body,
         "box_file_id": clause.box_file_id,
         "box_file_name": clause.box_file_name,
@@ -150,11 +151,11 @@ class PineconeClient:
         """Search clauses via Pinecone 2026-10; returns (hits, honest_engine_label)."""
         url = self.gateways.require("pinecone")
         score_by: list[dict[str, Any]] = [
-            {"fields": ["body", "title"], "query": query_text[:1200], "type": "text"}
+            {"fields": ["chunk_text", "title"], "query": query_text[:1200], "type": "text"}
         ]
         if self.enable_vector_clause:
             score_by.append(
-                {"fields": ["body"], "query": query_text[:1200], "type": "vector"}
+                {"fields": ["chunk_text"], "query": query_text[:1200], "type": "embed"}
             )
         payload: dict[str, Any] = {
             "score_by": score_by,
