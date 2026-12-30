@@ -136,7 +136,7 @@ class PineconeClient:
             max_retries=1,
             timeout=20.0,
         )
-        if resp.status_code not in (200, 201):
+        if resp.status_code not in (200, 201, 202):
             raise GatewayHttpError("pinecone", resp.status_code, resp.text[:200])
         return len(docs)
 
@@ -163,6 +163,8 @@ class PineconeClient:
             "include_fields": CLAUSE_INCLUDE_FIELDS,
             "filter": {"run_tag": {"$eq": run_tag}},
         }
+        if self.enable_vector_clause:
+            payload["fusion"] = {"type": "rrf"}
         resp = await self.http.request(
             connector="pinecone",
             base_url=url,
@@ -176,5 +178,5 @@ class PineconeClient:
         if resp.status_code != 200:
             raise GatewayHttpError("pinecone", resp.status_code, resp.text[:200])
         data = resp.json()
-        hits = list(data.get("documents") or data.get("result", {}).get("hits", []))
+        hits = list(data.get("matches") or data.get("documents") or data.get("result", {}).get("hits", []))
         return hits, self.retrieval_mode_label
