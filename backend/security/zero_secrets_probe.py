@@ -1,4 +1,8 @@
-"""Live Zero-Secrets-in-VM scanner and sandboxed Exfiltration Self-Test."""
+"""Live Zero-Secrets-in-VM scanner and sandboxed Exfiltration Self-Test.
+
+Fixes BUG-5: reports both files_with_matches and total_pattern_occurrences,
+and tracks skipped_large_files_count explicitly instead of silently ignoring them.
+"""
 
 from __future__ import annotations
 
@@ -15,9 +19,9 @@ from backend.models import (
     ZeroSecretsProof,
     utc_now_iso,
 )
-from backend.security.redactor import detect_secret_pattern_names
+from backend.security.redactor import count_secret_pattern_occurrences, detect_secret_pattern_names
 
-SKIP_DIRS = frozenset({".git", "__pycache__", ".pytest_cache", "node_modules", ".venv", "venv", "var"})
+SKIP_DIRS = frozenset({".git", "__pycache__", ".pytest_cache", "node_modules", ".venv", "venv", "var", "frozen"})
 
 
 def scan_environment_secrets() -> tuple[int, int]:
@@ -29,28 +33,34 @@ def scan_environment_secrets() -> tuple[int, int]:
     return len(os.environ), matches
 
 
-def scan_workspace_secrets(repo_root: Path) -> tuple[int, int]:
-    """Walk repo files (skipping binary/cache dirs) and count secret pattern matches."""
+def scan_workspace_secrets(repo_root: Path) -> tuple[int, int, int, int]:
+    """Walk repo files and return (files_scanned, files_with_matches, total_occurrences, skipped_large)."""
     files_scanned = 0
-    matches = 0
+    files_with_matches = 0
+    total_occurrences = 0
+    skipped_large = 0
+
     for root, dirs, files in os.walk(repo_root):
         dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
         for fname in files:
-            if fname.endswith((".wav", ".png", ".jpg", ".db", ".pyc", ".zip")):
+            if fname.endswith((".wav", ".png", ".jpg", ".db", ".pyc", ".zip", ".woff2")):
                 continue
             fpath = Path(root) / fname
             if fpath.name == "gateways.env":
                 continue
             try:
                 if fpath.stat().st_size > 512_000:
+                    skipped_large += 1
                     continue
                 content = fpath.read_text(encoding="utf-8", errors="ignore")
             except OSError:
                 continue
             files_scanned += 1
-            if detect_secret_pattern_names(content):
-                matches += 1
-    return files_scanned, matches
+            occ = count_secret_pattern_occurrences(content)
+            if occ > 0:
+                files_with_matches += 1
+                total_occurrences += occ
+    return files_scanned, files_with_matches, total_occurrences, skipped_large
 
 
 def scan_git_tracked_secret_files(repo_root: Path) -> int:
@@ -129,7 +139,7 @@ def build_zero_secrets_proof(
     include_exfil_probe: bool = True,
 ) -> ZeroSecretsProof:
     env_count, env_matches = scan_environment_secrets()
-    ws_count, ws_matches = scan_workspace_secrets(settings.repo_root)
+    ws_count, ws_files, ws_occ, skipped_large = scan_workspace_secrets(settings.repo_root)
     git_bad = scan_git_tracked_secret_files(settings.repo_root)
     gw_ok, gw_mode = check_gateways_file_permissions(settings.gateways_env_path)
     exfil = run_sandbox_exfiltration_probe(settings) if include_exfil_probe else None
@@ -139,7 +149,9 @@ def build_zero_secrets_proof(
         env_vars_scanned_count=env_count,
         secret_pattern_matches_in_env=env_matches,
         workspace_files_scanned_count=ws_count,
-        secret_pattern_matches_in_workspace=ws_matches,
+        secret_pattern_matches_in_workspace=ws_files,
+        workspace_total_pattern_occurrences=ws_occ,
+        skipped_large_files_count=skipped_large,
         git_tracked_secret_files=git_bad,
         gateways_env_exists=gw_ok or settings.gateways_env_path.exists(),
         gateways_env_mode=gw_mode,

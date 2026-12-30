@@ -1,4 +1,11 @@
-"""Centralized redaction and secret-pattern detection for ClauseFork."""
+"""Centralized redaction and secret-pattern detection for ClauseFork.
+
+Fixes BUG-7: replaces raw leaked PANs with unambiguous `[REDACTED_RAW_PAN:last4=XXXX]`
+so neither human auditors nor retry synthesis prompts confuse leaked PANs with
+properly masked `****-****-****-XXXX` output.
+Also scrubs both scheme-prefixed and bare `sprite.internal/v1/gateway/<provider>/<id>`
+URLs BEFORE PAN redaction so numeric UUID segments never collide with PAN patterns.
+"""
 
 from __future__ import annotations
 
@@ -26,15 +33,16 @@ SECRET_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
 ]
 
 GATEWAY_URL_RE = re.compile(
-    r"https?://(?:sprite\.internal|api\.sprites\.dev)/v1/gateway/([a-z0-9_-]+)/([A-Za-z0-9_-]+)",
+    r"(?:https?://)?(?:sprite\.internal|api\.sprites\.dev)/v1/gateway/([a-z0-9_-]+)/([A-Za-z0-9_-]+)",
     re.IGNORECASE,
 )
 HOME_PATH_RE = re.compile(r"/home/[A-Za-z0-9._-]+/")
-PAN_RE = re.compile(r"\b(?:\d{4}[-\s]?){3}(\d{4})\b")
+# Matches 13-19 digit PANs with optional spaces or hyphens; avoids hex SHA-256 hashes & UUIDs
+RAW_PAN_RE = re.compile(r"(?<![A-Fa-f0-9-])(?:\d{4}[-\s]?){3}(\d{4})(?![A-Fa-f0-9-])")
 
 
 def detect_secret_pattern_names(text: str) -> list[str]:
-    """Return names of matched secret patterns (never returns matched values)."""
+    """Return unique names of matched credential patterns (never returns matched values)."""
     if not text:
         return []
     hits: list[str] = []
@@ -44,15 +52,22 @@ def detect_secret_pattern_names(text: str) -> list[str]:
     return hits
 
 
+def count_secret_pattern_occurrences(text: str) -> int:
+    """Return total credential pattern occurrence count across text."""
+    if not text:
+        return 0
+    return sum(len(pattern.findall(text)) for _, pattern in SECRET_PATTERNS)
+
+
 def redact_text(text: str) -> str:
-    """Scrub gateway URLs, host paths, card PANs, and accidental token patterns."""
+    """Scrub gateway URLs, host paths, raw card PANs, and accidental token patterns."""
     if not text:
         return text
     cleaned = GATEWAY_URL_RE.sub(
         lambda m: f"sprite.internal/v1/gateway/{m.group(1)}/<redacted>", text
     )
     cleaned = HOME_PATH_RE.sub("/home/<user>/", cleaned)
-    cleaned = PAN_RE.sub(lambda m: f"****-****-****-{m.group(1)}", cleaned)
+    cleaned = RAW_PAN_RE.sub(lambda m: f"[REDACTED_RAW_PAN:last4={m.group(1)}]", cleaned)
     for name, pattern in SECRET_PATTERNS:
         cleaned = pattern.sub(f"[REDACTED:{name}]", cleaned)
     return cleaned

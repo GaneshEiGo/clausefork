@@ -1,12 +1,4 @@
-"""Deepgram Sprites Connector client (Buffered HTTP only).
-
-Implements:
-- `POST /v1/speak?model=aura-2-thalia-en&encoding=linear16&container=wav` with
-  SHA-256 content-addressed WAV disk cache so repeat plays cost $0.00.
-- `POST /v1/listen?model=nova-3` for prerecorded reviewer voice-note transcription
-  with SHA-256 transcript caching and clause filter extraction.
-- Strictly buffered HTTP (no WebSockets, <= 32 MB body, <= 90s timeout).
-"""
+"""Deepgram Sprites Connector client (Buffered HTTP only)."""
 
 from __future__ import annotations
 
@@ -34,7 +26,6 @@ CLAUSE_KEYWORDS = {
 
 
 def extract_clause_filters(transcript: str) -> list[str]:
-    """Extract referenced clause IDs from a compliance reviewer's voice note."""
     low = transcript.lower()
     explicit = re.findall(r"fin[- ]?sec[- ]?0[123]", low)
     found: list[str] = []
@@ -75,16 +66,16 @@ class DeepgramClient:
                 latency_ms=0,
                 proof_detail="DEEPGRAM_GATEWAY_URL missing in gateways.env",
             )
-        # Non-billing probe: verify gateway route responds without triggering paid synthesis
         t0 = time.perf_counter()
         try:
-            resp = await self.http.request(
+            resp, attempts = await self.http.request_with_meta(
                 connector="deepgram",
                 base_url=url,
                 method="GET",
                 path="/v1/projects",
                 max_retries=1,
-                timeout=10.0,
+                timeout=8.0,
+                retry_on_500=False,
             )
             ms = int((time.perf_counter() - t0) * 1000)
             ok = resp.status_code in (200, 401, 403, 404, 405)
@@ -93,7 +84,11 @@ class DeepgramClient:
                 gateway_host_masked=self.gateways.masked_host("deepgram"),
                 status="OK" if ok else "DEGRADED",
                 latency_ms=ms,
-                proof_detail=f"Gateway reachable (HTTP {resp.status_code}, buffered HTTP mode)",
+                attempts=attempts,
+                proof_detail=(
+                    f"Gateway reachable (non-billing probe, HTTP {resp.status_code} expected; "
+                    f"buffered HTTP mode)"
+                ),
             )
         except Exception as exc:
             return ConnectorHealth(
@@ -105,7 +100,6 @@ class DeepgramClient:
             )
 
     async def synthesize_briefing(self, script_text: str) -> tuple[Path, str, bool]:
-        """Generate or return cached WAV path. Returns (wav_path, script_sha256, cache_hit)."""
         clean_script = " ".join(script_text.split())[:MAX_SCRIPT_CHARS]
         script_sha = sha256_text(f"{TTS_MODEL}|{clean_script}")
         wav_path = self.audio_cache_dir / f"{script_sha}.wav"
@@ -136,7 +130,6 @@ class DeepgramClient:
     async def transcribe_voice_note(
         self, audio_bytes: bytes, filename: str, content_type: str = "audio/wav"
     ) -> VoiceDirective:
-        """Transcribe prerecorded audio via buffered nova-3 HTTP endpoint with disk cache."""
         if len(audio_bytes) > MAX_AUDIO_UPLOAD_BYTES:
             raise ValueError("Voice note exceeds 10 MB limit")
 

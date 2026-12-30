@@ -1,12 +1,11 @@
 """Google Gemini Sprites Connector client.
 
-Implements:
-- Calibrated 3-question gate via `POST /v1beta/decisions` (`gemini-decision-1`)
-  with automatic fallback to `gemini-3.1-pro-preview:generateContent` JSON mode.
-- Patch synthesis via structured search-and-replace JSON (`old_snippet` -> `new_snippet`)
-  converted deterministically via difflib.unified_diff() to prevent malformed hunk headers.
-- Content-addressed disk cache so repeat runs cost $0.00.
-- Strict nonce-delimited prompt-injection sandboxing; NEVER uses Gemini Files API.
+Fixes BUG-10:
+- Reads `noul` FIRST from `gemini-decision-1` (`POST /v1beta/decisions`) so high-confidence
+  compliant negative controls (noul ~ 0.01, confidence ~ 0.99) are NEVER inverted into
+  false positives!
+- Records exact `input_tokens`, `output_tokens`, `noul_raw`, `execution_origin`,
+  `gateway_called`, and `prompt_sha256` into BudgetLedger and provenance.
 """
 
 from __future__ import annotations
@@ -67,7 +66,7 @@ class GeminiClient:
             )
         t0 = time.perf_counter()
         try:
-            resp = await self.http.request(
+            resp, attempts = await self.http.request_with_meta(
                 connector="gemini",
                 base_url=url,
                 method="GET",
@@ -82,6 +81,7 @@ class GeminiClient:
                     gateway_host_masked=self.gateways.masked_host("gemini"),
                     status="OK",
                     latency_ms=ms,
+                    attempts=attempts,
                     proof_detail=f"GET /v1beta/models -> 200 OK ({len(models)} models)",
                 )
             return ConnectorHealth(
@@ -89,6 +89,7 @@ class GeminiClient:
                 gateway_host_masked=self.gateways.masked_host("gemini"),
                 status="DEGRADED",
                 latency_ms=ms,
+                attempts=attempts,
                 proof_detail=f"HTTP {resp.status_code}",
             )
         except Exception as exc:
@@ -108,11 +109,11 @@ class GeminiClient:
         code_file: str,
         code_text: str,
     ) -> dict[str, Any]:
-        """Run calibrated decision gate (gemini-decision-1 -> fallback pro JSON)."""
+        """Run calibrated decision gate (gemini-decision-1 noul -> fallback pro JSON)."""
         cache_key = sha256_text(
             canonical_json(
                 {
-                    "op": "decision_gate",
+                    "op": "decision_gate_v2",
                     "clause_id": clause_id,
                     "clause_text": clause_text,
                     "code_file": code_file,
@@ -123,7 +124,10 @@ class GeminiClient:
         cached = self._cache_get(cache_key)
         if cached is not None:
             self.budget.record_call("gemini_decision", cached=True)
-            return cached
+            out = dict(cached)
+            out["execution_origin"] = "CACHED_REPLAY"
+            out["gateway_called"] = False
+            return out
 
         if not self.budget.can_spend_paid_api():
             raise RuntimeError("Budget kill-switch engaged (CACHED_ONLY)")
@@ -158,17 +162,30 @@ class GeminiClient:
                 timeout=25.0,
             )
             if resp.status_code == 200:
-                self.budget.record_call("gemini_decision", cached=False)
                 raw = resp.json()
-                p_bp = self._extract_decision_probability_bp(raw)
+                usage = raw.get("usage") or {}
+                in_tok = int(usage.get("total_input_tokens") or usage.get("total_tokens") or 0)
+                out_tok = int(usage.get("total_output_tokens") or 0)
+                self.budget.record_call(
+                    "gemini_decision", cached=False, input_tokens=in_tok, output_tokens=out_tok
+                )
+                p_bp, noul_raw = self._extract_decision_probability_bp(raw)
                 result = {
                     "decision_model": DECISIONS_MODEL,
+                    "execution_origin": "LIVE_GATEWAY",
+                    "gateway_called": True,
                     "p_violation_bp": p_bp,
+                    "noul_raw": noul_raw,
+                    "input_tokens": in_tok,
+                    "output_tokens": out_tok,
                     "severity_choice": "CRITICAL" if p_bp >= 8500 else "HIGH",
                     "severity_confidence_bp": max(7000, p_bp),
                     "evidence_rubric_bp": 450 if p_bp >= 7200 else 250,
                     "gate_decision": self._classify_gate(p_bp),
-                    "rationale": f"Calibrated {DECISIONS_MODEL} gate scored P(violation)={p_bp / 10000:.2f} for {clause_id} on {code_file}.",
+                    "rationale": (
+                        f"Calibrated {DECISIONS_MODEL} gate scored noul={p_bp / 10000:.2f} "
+                        f"({in_tok} in / {out_tok} out tokens) for {clause_id} on {code_file}."
+                    ),
                 }
                 self._cache_set(cache_key, result)
                 return result
@@ -200,8 +217,12 @@ class GeminiClient:
         if resp.status_code != 200:
             raise GatewayHttpError("gemini", resp.status_code, resp.text[:200])
 
-        self.budget.record_call("gemini_pro", cached=False)
-        parsed = self._parse_generate_content_json(resp.json())
+        raw_pro = resp.json()
+        usage_meta = raw_pro.get("usageMetadata") or {}
+        in_tok = int(usage_meta.get("promptTokenCount") or 0)
+        out_tok = int(usage_meta.get("candidatesTokenCount") or 0)
+        self.budget.record_call("gemini_pro", cached=False, input_tokens=in_tok, output_tokens=out_tok)
+        parsed = self._parse_generate_content_json(raw_pro)
         p_bp = max(0, min(10000, int(round(float(parsed.get("p_violation", 0.5)) * 10000))))
         sev = str(parsed.get("severity", "HIGH")).upper()
         if sev not in ("CRITICAL", "HIGH", "MEDIUM", "LOW"):
@@ -209,7 +230,12 @@ class GeminiClient:
         ev_bp = max(100, min(500, int(round(float(parsed.get("evidence_score", 3.5)) * 100))))
         result = {
             "decision_model": f"{PRO_MODEL}:fallback",
+            "execution_origin": "LIVE_GATEWAY",
+            "gateway_called": True,
             "p_violation_bp": p_bp,
+            "noul_raw": round(p_bp / 10000, 4),
+            "input_tokens": in_tok,
+            "output_tokens": out_tok,
             "severity_choice": sev,
             "severity_confidence_bp": max(6500, p_bp),
             "evidence_rubric_bp": ev_bp,
@@ -228,12 +254,12 @@ class GeminiClient:
         file_content: str,
         attempt_number: int,
         previous_failure_trace: str | None = None,
-    ) -> tuple[str, str]:
-        """Generate a deterministic unified diff via search-and-replace JSON -> difflib."""
+    ) -> tuple[str, str, str, bool]:
+        """Generate a unified diff; returns (diff_text, model_used, prompt_sha256, gateway_called)."""
         cache_key = sha256_text(
             canonical_json(
                 {
-                    "op": "patch_synthesis",
+                    "op": "patch_synthesis_v2",
                     "clause_id": clause_id,
                     "clause_text": clause_text,
                     "rel_path": rel_path,
@@ -246,7 +272,7 @@ class GeminiClient:
         cached = self._cache_get(cache_key)
         if cached is not None and "unified_diff" in cached:
             self.budget.record_call("gemini_pro", cached=True)
-            return str(cached["unified_diff"]), PRO_MODEL
+            return str(cached["unified_diff"]), PRO_MODEL, cache_key, False
 
         if not self.budget.can_spend_paid_api():
             raise RuntimeError("Budget kill-switch engaged (CACHED_ONLY)")
@@ -266,8 +292,9 @@ class GeminiClient:
             f"{retry_note}\n"
             "Return STRICT JSON with keys: "
             '{"old_snippet": "<exact verbatim substring from file>", "new_snippet": "<minimal compliant replacement>"}. '
-            "Do NOT modify tests, do NOT add network/subprocess imports."
+            "Do NOT modify tests, do NOT add network/subprocess/ctypes/importlib imports."
         )
+        prompt_sha = sha256_text(prompt)
         resp = await self.http.request(
             connector="gemini",
             base_url=url,
@@ -286,8 +313,15 @@ class GeminiClient:
         if resp.status_code != 200:
             raise GatewayHttpError("gemini", resp.status_code, resp.text[:200])
 
-        self.budget.record_call("gemini_pro", cached=False)
-        parsed = self._parse_generate_content_json(resp.json())
+        raw_pro = resp.json()
+        usage_meta = raw_pro.get("usageMetadata") or {}
+        self.budget.record_call(
+            "gemini_pro",
+            cached=False,
+            input_tokens=int(usage_meta.get("promptTokenCount") or 0),
+            output_tokens=int(usage_meta.get("candidatesTokenCount") or 0),
+        )
+        parsed = self._parse_generate_content_json(raw_pro)
         old_snip = str(parsed.get("old_snippet", ""))
         new_snip = str(parsed.get("new_snippet", ""))
         if not old_snip or old_snip not in file_content:
@@ -295,7 +329,7 @@ class GeminiClient:
         patched_content = file_content.replace(old_snip, new_snip, 1)
         diff_text = build_unified_diff(rel_path, file_content, patched_content)
         self._cache_set(cache_key, {"unified_diff": diff_text})
-        return diff_text, PRO_MODEL
+        return diff_text, PRO_MODEL, prompt_sha, True
 
     @staticmethod
     def _classify_gate(p_bp: int) -> str:
@@ -306,22 +340,25 @@ class GeminiClient:
         return "COMPLIANT"
 
     @staticmethod
-    def _extract_decision_probability_bp(raw: dict[str, Any]) -> int:
+    def _extract_decision_probability_bp(raw: dict[str, Any]) -> tuple[int, float]:
+        """Extract calibrated P(yes) from gemini-decision-1. Reads `noul` FIRST (BUG-10)."""
         answers = raw.get("answers") or raw.get("decisions") or raw.get("results") or raw
         if isinstance(answers, dict):
             item = answers.get("is_violation", answers)
             if isinstance(item, dict):
-                for key in ("probability", "score", "confidence", "yes_probability"):
-                    if key in item:
-                        return max(0, min(10000, int(round(float(item[key]) * 10000))))
+                # CRITICAL: `noul` is P(yes); `confidence` is confidence in the winning class!
+                for key in ("noul", "yes_probability", "probability", "score"):
+                    if key in item and item[key] is not None:
+                        val_f = max(0.0, min(1.0, float(item[key])))
+                        return int(round(val_f * 10000)), round(val_f, 4)
                 val = item.get("value") or item.get("answer")
                 if isinstance(val, bool):
-                    return 9200 if val else 1200
+                    return (9200, 0.92) if val else (1200, 0.12)
                 if str(val).lower() in ("yes", "true", "violation"):
-                    return 9000
+                    return 9000, 0.90
                 if str(val).lower() in ("no", "false", "compliant"):
-                    return 1500
-        return 5000
+                    return 1500, 0.15
+        return 5000, 0.50
 
     @staticmethod
     def _parse_generate_content_json(raw: dict[str, Any]) -> dict[str, Any]:

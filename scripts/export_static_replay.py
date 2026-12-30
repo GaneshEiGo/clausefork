@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""Export a self-contained static replay bundle for GitHub Pages continuity.
+"""Export a self-contained frozen static replay bundle to `frozen/`.
 
-Ensures judges can inspect the verified cached run, diffs, and client-side
-SHA-256 hash-chain verification even after the Jan 5 welcome credit expires.
+Copies the modular v2.0 frontend (`index.html`, `css/`, `js/`) alongside the
+verified cached audit run (`replay_data.json`) so judges can inspect every
+diagram, diff, and live browser-side Web Crypto SHA-256 verification even
+offline or after the Fly.io welcome credit expires.
 """
 
 from __future__ import annotations
@@ -28,19 +30,16 @@ async def main() -> int:
     events = orch.db.get_events(run.run_id)
     verification = verify_hash_chain(events)
 
-    out_dir = ROOT / "docs"
+    out_dir = ROOT / "frozen"
+    if out_dir.exists():
+        shutil.rmtree(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    # Copy frontend assets
     frontend_dir = ROOT / "frontend"
-    for item in ("index.html", "styles.css"):
-        shutil.copy2(frontend_dir / item, out_dir / item)
-    js_out = out_dir / "js"
-    if js_out.exists():
-        shutil.rmtree(js_out)
-    shutil.copytree(frontend_dir / "js", js_out)
+    shutil.copy2(frontend_dir / "index.html", out_dir / "index.html")
+    shutil.copytree(frontend_dir / "css", out_dir / "css")
+    shutil.copytree(frontend_dir / "js", out_dir / "js")
 
-    # Export static replay JSON payload
     replay_payload = {
         "static_replay": True,
         "run": run.model_dump(),
@@ -48,10 +47,14 @@ async def main() -> int:
         "chain_verification": verification,
     }
     (out_dir / "replay_data.json").write_text(
-        json.dumps(replay_payload, indent=2), encoding="utf-8"
+        json.dumps(replay_payload, indent=2, ensure_ascii=False),
+        encoding="utf-8",
     )
-    print(f"==> Exported static replay bundle to {out_dir}")
-    print(f"    run_id={run.run_id} events={len(events)} chain_valid={verification['valid']}")
+    print(f"==> Exported frozen static replay bundle to {out_dir}")
+    print(
+        f"    run_id={run.run_id} events={len(events)} "
+        f"chain_valid={verification['valid']} head={verification['head_hash'][:16]}..."
+    )
     return 0
 
 

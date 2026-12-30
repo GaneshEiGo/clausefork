@@ -1,11 +1,17 @@
-"""Deterministic Diff & Path Security Guard + Safe Unified Diff Builder.
+"""Deterministic Diff & AST Security Guard + EOF-Safe Unified Diff Builder.
 
-Blocks path traversal, symlink escapes, edits to test suites/configs,
-excessive blast radius, and newly introduced dangerous dynamic-exec imports.
+Fixes BUG-1 & BUG-9:
+- Normalizes missing EOF newlines with `\\ No newline at end of file` so `git apply`
+  succeeds on all 4 EOF newline combinations.
+- Blocks path traversal, symlink escapes, git rename/copy tricks, binary diffs,
+  edits to test suites/configs, malformed @@ hunk counts, and AST-level dynamic
+  execution / network / reflection imports (`subprocess`, `socket`, `ctypes`, `importlib`,
+  `builtins`, `eval`, `exec`, `getattr(__builtins__, ...)`).
 """
 
 from __future__ import annotations
 
+import ast
 import difflib
 import re
 from dataclasses import dataclass
@@ -28,10 +34,27 @@ BLOCKED_FILENAMES = frozenset(
         ".env",
     }
 )
-BANNED_ADDED_PATTERNS = (
-    re.compile(r"\bimport\s+(?:subprocess|socket|urllib|requests|httpx)\b"),
-    re.compile(r"\bfrom\s+(?:subprocess|socket|urllib|requests|httpx)\s+import\b"),
-    re.compile(r"\b(?:os\.system|os\.popen|eval|exec|__import__)\s*\("),
+BANNED_MODULES = frozenset(
+    {
+        "subprocess",
+        "socket",
+        "urllib",
+        "requests",
+        "httpx",
+        "http",
+        "ctypes",
+        "importlib",
+        "builtins",
+        "shutil",
+        "pty",
+        "multiprocessing",
+    }
+)
+BANNED_CALL_NAMES = frozenset({"eval", "exec", "compile", "__import__", "breakpoint"})
+BANNED_OS_ATTRS = frozenset({"system", "popen", "execv", "execve", "execl", "spawnl", "fork"})
+HUNK_HEADER_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@")
+BANNED_ADDED_LINE_RE = re.compile(
+    r"\b(?:subprocess|socket|ctypes|importlib|os\.system|os\.popen|__import__|eval\s*\(|exec\s*\(|urllib\.request)\b"
 )
 
 
@@ -45,16 +68,28 @@ class PatchGuardReport:
 
 
 def build_unified_diff(rel_path: str, old_text: str, new_text: str) -> str:
-    """Deterministically generate a clean git-compatible unified diff."""
+    """Deterministically generate a git-apply-safe unified diff for all 4 EOF newline states."""
     clean_path = rel_path.lstrip("./")
-    diff_lines = difflib.unified_diff(
-        old_text.splitlines(keepends=True),
-        new_text.splitlines(keepends=True),
-        fromfile=f"a/{clean_path}",
-        tofile=f"b/{clean_path}",
-        n=3,
+    raw_lines = list(
+        difflib.unified_diff(
+            old_text.splitlines(keepends=True),
+            new_text.splitlines(keepends=True),
+            fromfile=f"a/{clean_path}",
+            tofile=f"b/{clean_path}",
+            n=3,
+        )
     )
-    return "".join(diff_lines)
+    if not raw_lines:
+        return ""
+
+    normalized: list[str] = []
+    for line in raw_lines:
+        if line.endswith("\n"):
+            normalized.append(line)
+        else:
+            normalized.append(line + "\n")
+            normalized.append("\\ No newline at end of file\n")
+    return "".join(normalized)
 
 
 def _normalize_diff_path(raw: str) -> str:
@@ -64,12 +99,46 @@ def _normalize_diff_path(raw: str) -> str:
     return path
 
 
+def validate_python_ast_safety(source: str, rel_path: str = "<candidate>") -> tuple[bool, str | None]:
+    """Parse candidate Python file with AST and block network/exec/reflection egress."""
+    try:
+        tree = ast.parse(source, filename=rel_path)
+    except SyntaxError as exc:
+        return False, f"Post-patch SyntaxError in {rel_path}:{exc.lineno}: {exc.msg}"
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                root_mod = alias.name.split(".", 1)[0]
+                if root_mod in BANNED_MODULES:
+                    return False, f"AST guard blocked forbidden import '{alias.name}'"
+        elif isinstance(node, ast.ImportFrom):
+            mod = (node.module or "").split(".", 1)[0]
+            if mod in BANNED_MODULES:
+                return False, f"AST guard blocked forbidden from-import '{node.module}'"
+        elif isinstance(node, ast.Call):
+            if isinstance(node.func, ast.Name):
+                if node.func.id in BANNED_CALL_NAMES:
+                    return False, f"AST guard blocked dangerous builtin call '{node.func.id}()'"
+                if node.func.id == "getattr" and node.args:
+                    first = node.args[0]
+                    if isinstance(first, ast.Name) and first.id in ("__builtins__", "builtins", "os"):
+                        return False, "AST guard blocked reflection getattr() on builtins/os"
+            elif isinstance(node.func, ast.Attribute):
+                if isinstance(node.func.value, ast.Name):
+                    if node.func.value.id == "os" and node.func.attr in BANNED_OS_ATTRS:
+                        return False, f"AST guard blocked os.{node.func.attr}()"
+                    if node.func.value.id in BANNED_MODULES:
+                        return False, f"AST guard blocked {node.func.value.id}.{node.func.attr}()"
+    return True, None
+
+
 def validate_unified_diff(
     diff_text: str,
     sandbox_root: Path,
     max_changed_lines: int = 80,
 ) -> PatchGuardReport:
-    """Validate a unified diff before git apply ever touches disk."""
+    """Validate a unified diff structurally and for path/mode/hunk safety before git apply."""
     if not diff_text or not diff_text.strip():
         return PatchGuardReport(False, "Empty diff payload", [], 0, 0)
 
@@ -83,15 +152,25 @@ def validate_unified_diff(
     lines_added = 0
     lines_removed = 0
     has_hunk = False
+    in_hunk = False
+    hunk_old_rem = 0
+    hunk_new_rem = 0
 
     resolved_root = sandbox_root.resolve()
 
     for line in diff_text.splitlines():
-        if line.startswith("new file mode ") or line.startswith("old mode ") or line.startswith("new mode "):
+        if line.startswith(("rename from ", "rename to ", "copy from ", "copy to ")):
+            return PatchGuardReport(
+                False, "Git rename/copy diff headers are forbidden", files_touched, lines_added, lines_removed
+            )
+        if line.startswith(("new file mode ", "old mode ", "new mode ")):
             if "120000" in line:
-                return PatchGuardReport(False, "Symlink mode changes are forbidden", files_touched, lines_added, lines_removed)
+                return PatchGuardReport(
+                    False, "Symlink mode changes are forbidden", files_touched, lines_added, lines_removed
+                )
 
         if line.startswith("--- ") or line.startswith("+++ "):
+            in_hunk = False
             raw_target = line[4:].strip()
             if raw_target == "/dev/null":
                 continue
@@ -135,22 +214,47 @@ def validate_unified_diff(
                 files_touched.append(rel)
 
         elif line.startswith("@@ "):
+            m = HUNK_HEADER_RE.match(line)
+            if not m:
+                return PatchGuardReport(
+                    False, f"Malformed hunk header: {line[:60]}", files_touched, lines_added, lines_removed
+                )
+            if in_hunk and (hunk_old_rem != 0 or hunk_new_rem != 0):
+                return PatchGuardReport(
+                    False, "Hunk line count mismatch in prior hunk", files_touched, lines_added, lines_removed
+                )
             has_hunk = True
-        elif line.startswith("+") and not line.startswith("+++"):
-            lines_added += 1
-            added_code = line[1:]
-            for pat in BANNED_ADDED_PATTERNS:
-                if pat.search(added_code):
+            in_hunk = True
+            hunk_old_rem = int(m.group(2)) if m.group(2) is not None else 1
+            hunk_new_rem = int(m.group(4)) if m.group(4) is not None else 1
+
+        elif in_hunk:
+            if line.startswith("\\ No newline at end of file"):
+                continue
+            elif line.startswith("+") and not line.startswith("+++"):
+                added_body = line[1:]
+                m_bad = BANNED_ADDED_LINE_RE.search(added_body)
+                if m_bad:
                     return PatchGuardReport(
                         False,
-                        f"Disallowed dynamic execution or network import added: {added_code.strip()[:80]}",
+                        f"Disallowed runtime/egress token in added line: {m_bad.group(0)}",
                         files_touched,
                         lines_added,
                         lines_removed,
                     )
-        elif line.startswith("-") and not line.startswith("---"):
-            lines_removed += 1
+                lines_added += 1
+                hunk_new_rem -= 1
+            elif line.startswith("-") and not line.startswith("---"):
+                lines_removed += 1
+                hunk_old_rem -= 1
+            elif line.startswith(" "):
+                hunk_old_rem -= 1
+                hunk_new_rem -= 1
 
+    if in_hunk and (hunk_old_rem != 0 or hunk_new_rem != 0):
+        return PatchGuardReport(
+            False, "Hunk line count mismatch in final hunk", files_touched, lines_added, lines_removed
+        )
     if not has_hunk or not files_touched:
         return PatchGuardReport(
             False, "Malformed unified diff (missing valid file headers or @@ hunk)", files_touched, lines_added, lines_removed

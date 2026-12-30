@@ -1,103 +1,272 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="paper">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ClauseFork — Zero-Secret Spec-to-Code Drift Auditor</title>
-  <link rel="stylesheet" href="/static/styles.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/tokens.css" />
+  <link rel="stylesheet" href="./css/glass.css" />
+  <link rel="stylesheet" href="./css/layout.css" />
 </head>
 <body>
-  <div id="cold-wake-banner" class="banner hidden">Waking Fly.io Sprite <code>hackmas-agent</code>…</div>
-
-  <header class="topbar">
-    <div class="brand">
-      <span class="dot" id="sprite-dot"></span>
-      <div>
-        <h1>ClauseFork</h1>
-        <p class="subtitle">Zero-Secret Spec-to-Code Drift Auditor · Fly.io Sprites 2</p>
+  <!-- Sticky Restrained Liquid Glass Navigation -->
+  <header class="glass-nav" role="banner">
+    <div class="nav-inner">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">CF</span>
+        <div>
+          <span class="brand-title">ClauseFork</span>
+          <span class="brand-sub">v2.0 · Fly.io Sprite</span>
+        </div>
       </div>
-    </div>
-    <div class="actions">
-      <button id="btn-demo" class="btn primary" title="Shortcut: D">1-Click Judge Demo ($0)</button>
-      <button id="btn-live" class="btn">Run Live 5-Connector Audit</button>
-      <button id="btn-voice" class="btn subtle">Voice Scope (nova-3)</button>
-      <button id="btn-theme" class="btn subtle">Ink / Paper</button>
-      <a class="btn subtle" href="https://github.com/GaneshEiGo/clausefork" target="_blank" rel="noopener">GitHub</a>
+
+      <nav class="nav-tabs" role="tablist" aria-label="Audit views">
+        <button class="nav-tab" role="tab" aria-selected="true" data-view="overview">Overview</button>
+        <button class="nav-tab" role="tab" aria-selected="false" data-view="patches">Patches &amp; Diffs</button>
+        <button class="nav-tab" role="tab" aria-selected="false" data-view="security">Zero-Secrets &amp; Chain</button>
+      </nav>
+
+      <div class="nav-meta">
+        <span id="nav-mode-pill" class="pill accent">
+          <span class="pill-dot"></span>
+          <span id="nav-mode-text">Loading…</span>
+        </span>
+        <span id="nav-budget-pill" class="pill tnum">
+          <span class="pill-dot"></span>
+          <span id="nav-budget-text">$0.00 / $0.80</span>
+        </span>
+      </div>
     </div>
   </header>
 
-  <main class="container">
-    <section id="judge-summary" class="kpi-strip"></section>
+  <main class="shell" id="main-shell">
+    <!-- Offline Frozen Replay Notice (shown only in static replay mode) -->
+    <div id="replay-banner" class="replay-banner hidden" role="status">
+      <span><strong>Frozen Static Replay Mode</strong> — Viewing cryptographically signed audit bundle offline. Client-side Web Crypto SHA-256 verification remains 100% live.</span>
+      <span class="mono" id="replay-run-id"></span>
+    </div>
 
-    <section id="voice-drawer" class="card hidden">
-      <div class="card-head">
-        <h2>Deepgram <code>nova-3</code> Reviewer Voice Directive</h2>
-        <span class="badge">Buffered HTTP · Cached</span>
-      </div>
-      <div class="voice-controls">
-        <button class="btn subtle" data-sample="focus_idempotency">Sample 1: Focus Idempotency (FIN-SEC-02)</button>
-        <button class="btn subtle" data-sample="focus_pii">Sample 2: Focus PAN Redaction (FIN-SEC-03)</button>
-        <input type="file" id="voice-file" accept="audio/*" />
-        <button id="btn-upload-voice" class="btn">Transcribe Audio</button>
-      </div>
-      <div id="voice-status" class="mono small"></div>
-    </section>
-
-    <section class="card">
-      <div class="card-head">
-        <h2>Panel A — Live "Zero Secrets in VM" Attestation &amp; 5 Connectors</h2>
-        <div class="inline-actions">
-          <button id="btn-rescan" class="btn subtle">Re-Ping Connectors</button>
-          <button id="btn-exfil" class="btn danger">Run Exfiltration Probe</button>
+    <!-- Hero KPI Sheet -->
+    <section class="sheet hero-sheet" aria-label="Audit summary">
+      <div class="hero-top">
+        <div>
+          <p class="sheet-kicker">Deterministic Spec-to-Code Drift Auditor</p>
+          <h1 class="hero-h1" id="hero-headline">Zero-Secret Compliance Audit &amp; Sandbox Patch Verification</h1>
+          <p class="hero-sub" id="hero-sub">
+            Audits payment security clauses from Box, scores drift with Gemini <code class="mono">noul</code> calibration,
+            verifies AST-guarded patches in an isolated git worktree, and seals every event in a SHA-256 hash chain.
+          </p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <span id="run-status-pill" class="pill ok"><span class="pill-dot"></span><span id="run-status-text">COMPLETED</span></span>
+          <span id="chain-badge" class="pill ok"><span class="pill-dot"></span><span id="chain-badge-text">SHA-256 Verified</span></span>
         </div>
       </div>
-      <div id="proof-panel">Loading attestation…</div>
-      <pre id="exfil-output" class="codebox hidden"></pre>
-    </section>
 
-    <section class="card">
-      <div class="card-head">
-        <h2>Panel B — Pipeline State Rail &amp; Calibrated Compliance Matrix</h2>
-        <span id="run-meta" class="mono small"></span>
-      </div>
-      <div id="state-rail" class="rail"></div>
-      <div id="findings-table"></div>
-    </section>
-
-    <section class="card">
-      <div class="card-head">
-        <h2>Panel C — Sandbox Patch &amp; Rollback Theater (Real <code>pytest</code>)</h2>
-        <div class="inline-actions">
-          <a id="btn-diff" class="btn subtle" href="#">Download .diff</a>
-          <a id="btn-zip" class="btn subtle" href="#">Download Dossier .zip</a>
+      <div class="kpi-grid" id="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Clauses Audited</div>
+          <div class="kpi-val" id="kpi-clauses">—</div>
+          <div class="kpi-sub" id="kpi-clauses-sub">incl. negative control</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Test Convergence</div>
+          <div class="kpi-val" id="kpi-tests">—</div>
+          <div class="kpi-sub" id="kpi-tests-sub">baseline → verified</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Rollback Recovery</div>
+          <div class="kpi-val" id="kpi-rollback">—</div>
+          <div class="kpi-sub" id="kpi-rollback-sub">isolated git worktree</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Auth Headers Sent</div>
+          <div class="kpi-val" id="kpi-auth">0</div>
+          <div class="kpi-sub">gateway-proxied connectors</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Workspace Secret Hits</div>
+          <div class="kpi-val" id="kpi-secrets">0</div>
+          <div class="kpi-sub" id="kpi-secrets-sub">static + env probe</div>
         </div>
       </div>
-      <div id="patch-theater"></div>
     </section>
 
-    <section class="grid-2">
-      <div class="card">
-        <div class="card-head">
-          <h2>Panel D — Deepgram Briefing &amp; Box Dossier</h2>
-          <span id="audio-badge" class="badge">aura-2-thalia-en</span>
+    <!-- VIEW 1: OVERVIEW -->
+    <div class="view-panel active" id="view-overview" role="tabpanel">
+      <!-- Curvy SVG Bezier Execution Pipeline -->
+      <section class="sheet">
+        <div class="sheet-header">
+          <div>
+            <p class="sheet-kicker">Deterministic DAG</p>
+            <h2 class="sheet-title">Execution Pipeline &amp; Rollback Topology</h2>
+            <p class="sheet-desc">Click any stage node to inspect payloads, latencies, and provenance in the side inspector.</p>
+          </div>
+          <span class="pill"><span class="pill-dot"></span>Click node to inspect</span>
         </div>
-        <div id="briefing-panel"></div>
+        <div class="svg-wrap" id="pipeline-svg-container" aria-label="Execution pipeline diagram"></div>
+      </section>
+
+      <!-- Curvy SVG Spline Charts Row -->
+      <div class="grid-2">
+        <section class="sheet">
+          <div class="sheet-header">
+            <div>
+              <p class="sheet-kicker">Sandbox Verification</p>
+              <h2 class="sheet-title">Test Convergence Spline</h2>
+              <p class="sheet-desc">Real pytest progression across baseline, rolled-back Attempt #1, and verified patches.</p>
+            </div>
+          </div>
+          <div class="svg-wrap" id="convergence-svg-container"></div>
+        </section>
+
+        <section class="sheet">
+          <div class="sheet-header">
+            <div>
+              <p class="sheet-kicker">Probability Calibration</p>
+              <h2 class="sheet-title">Gemini <code class="mono">noul</code> Decision Strip</h2>
+              <p class="sheet-desc">Separates clean negative controls (&le;15%) from confirmed drift (&ge;80%) without confidence inversion.</p>
+            </div>
+          </div>
+          <div class="svg-wrap" id="calibration-svg-container"></div>
+        </section>
       </div>
 
-      <div class="card">
-        <div class="card-head">
-          <h2>Panel E — Browser SHA-256 Hash Chain Verifier</h2>
-          <div class="inline-actions">
-            <button id="btn-verify-chain" class="btn subtle" title="Shortcut: V">Verify in Browser</button>
-            <button id="btn-tamper" class="btn danger">Simulate 1-Byte Tamper</button>
+      <!-- Clause Findings Matrix -->
+      <section class="sheet">
+        <div class="sheet-header">
+          <div>
+            <p class="sheet-kicker">Findings Matrix</p>
+            <h2 class="sheet-title">Clause-Level Verdicts &amp; Provenance</h2>
+          </div>
+          <div id="audio-wrap" class="hidden" style="display:flex;align-items:center;gap:8px;">
+            <span class="sheet-kicker" style="margin:0;">Deepgram Briefing</span>
+            <audio id="briefing-audio" controls preload="none" style="height:32px;"></audio>
           </div>
         </div>
-        <div id="chain-verdict" class="verdict"></div>
-        <div id="chain-log" class="chain-list"></div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Clause</th>
+                <th>Target Symbol</th>
+                <th>Gate Decision</th>
+                <th>P(Violation)</th>
+                <th>Origin</th>
+                <th>Resolution</th>
+              </tr>
+            </thead>
+            <tbody id="findings-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 5 Connectors Attestation Strip -->
+      <section class="sheet">
+        <div class="sheet-header">
+          <div>
+            <p class="sheet-kicker">Sprites Connectors</p>
+            <h2 class="sheet-title">Five Gateway-Proxied Connectors</h2>
+            <p class="sheet-desc">Every external call flows through <code class="mono">sprite.internal/v1/gateway/&lt;provider&gt;/&lt;redacted&gt;</code> with zero API keys inside the VM.</p>
+          </div>
+          <button class="btn btn-sm" id="btn-refresh-health">Refresh Health</button>
+        </div>
+        <div class="connector-grid" id="connector-grid"></div>
+      </section>
+    </div>
+
+    <!-- VIEW 2: PATCHES & DIFFS -->
+    <div class="view-panel" id="view-patches" role="tabpanel">
+      <section class="sheet">
+        <div class="sheet-header">
+          <div>
+            <p class="sheet-kicker">AST-Guarded Remediation</p>
+            <h2 class="sheet-title">Verified Patches &amp; Rolled-Back Attempt</h2>
+            <p class="sheet-desc">Inspect exact unified or side-by-side diffs, PatchGuard AST checks, and isolated worktree outcomes.</p>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-sm" id="btn-diff-unified" aria-pressed="true">Unified</button>
+            <button class="btn btn-sm" id="btn-diff-sbs" aria-pressed="false">Side-by-Side</button>
+          </div>
+        </div>
+
+        <div class="diff-toolbar">
+          <div class="diff-tabs" id="patch-selector"></div>
+          <div id="patch-meta-pills" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+        </div>
+        <div id="diff-render-target"></div>
+      </section>
+    </div>
+
+    <!-- VIEW 3: ZERO-SECRETS & HASH CHAIN -->
+    <div class="view-panel" id="view-security" role="tabpanel">
+      <div class="grid-2">
+        <section class="sheet">
+          <div class="sheet-header">
+            <div>
+              <p class="sheet-kicker">Live Subprocess Proof</p>
+              <h2 class="sheet-title">Sandbox Exfiltration Probe</h2>
+              <p class="sheet-desc">Executes an adversarial subprocess inside <code class="mono">env -i</code> attempting to dump env vars and read <code class="mono">gateways.env</code>.</p>
+            </div>
+            <button class="btn btn-sm" id="btn-run-exfil">Run Live Probe</button>
+          </div>
+          <div id="exfil-probe-body"></div>
+        </section>
+
+        <section class="sheet">
+          <div class="sheet-header">
+            <div>
+              <p class="sheet-kicker">Budget &amp; Latency</p>
+              <h2 class="sheet-title">Credit Kill-Switch &amp; Metering</h2>
+              <p class="sheet-desc">Hard $0.80 cap protecting the $1.00 Fly.io welcome credit with atomic reservation.</p>
+            </div>
+          </div>
+          <div id="budget-panel-body"></div>
+        </section>
       </div>
-    </section>
+
+      <section class="sheet">
+        <div class="sheet-header">
+          <div>
+            <p class="sheet-kicker">Client-Side Web Crypto</p>
+            <h2 class="sheet-title">SHA-256 Tamper-Evident Audit Chain</h2>
+            <p class="sheet-desc">Recomputes every canonical UTF-8 payload digest and link hash directly in your browser.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="btn btn-sm" id="btn-verify-chain">Verify in Browser</button>
+            <button class="btn btn-sm" id="btn-tamper-chain">Simulate 1-Byte Tamper</button>
+            <button class="btn btn-sm hidden" id="btn-reset-chain">Restore Original</button>
+          </div>
+        </div>
+        <div id="chain-verify-banner" style="margin-bottom:12px;"></div>
+        <div id="chain-ledger-list" style="border:1px solid var(--border-subtle);border-radius:var(--radius-md);overflow:hidden;"></div>
+      </section>
+    </div>
   </main>
 
-  <script type="module" src="/static/js/app.js"></script>
+  <!-- Floating Restrained Liquid Glass Action Dock -->
+  <div class="glass-dock" role="toolbar" aria-label="Audit actions">
+    <button class="btn btn-primary btn-sm" id="btn-run-live">Run Live Audit</button>
+    <button class="btn btn-sm" id="btn-load-cached">Load Cached Demo</button>
+    <a class="btn btn-sm" id="btn-download-diff" href="#" download>Download .diff</a>
+    <a class="btn btn-sm" id="btn-download-zip" href="#" download>Dossier .zip</a>
+  </div>
+
+  <!-- Slide-Over Liquid Glass Node/Event Inspector Drawer -->
+  <aside class="glass-drawer" id="inspector-drawer" aria-label="Stage and event inspector" aria-hidden="true">
+    <div class="drawer-header">
+      <div>
+        <div class="sheet-kicker" id="drawer-kicker" style="margin:0;">Inspector</div>
+        <div class="sheet-title" id="drawer-title" style="font-size:0.98rem;">Select a stage or event</div>
+      </div>
+      <button class="btn btn-sm" id="btn-close-drawer" aria-label="Close inspector">Close</button>
+    </div>
+    <div class="drawer-body" id="drawer-body"></div>
+  </aside>
+
+  <script type="module" src="./js/app.js"></script>
 </body>
 </html>

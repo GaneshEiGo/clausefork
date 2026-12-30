@@ -1,8 +1,9 @@
-"""GitHub Sprites Connector client (Read-Only Baseline + Provenance)."""
+"""GitHub Sprites Connector client (Strict Read-Only GET + SSRF-safe repo validation)."""
 
 from __future__ import annotations
 
 import base64
+import re
 import time
 from typing import Any
 
@@ -12,9 +13,19 @@ from backend.models import ConnectorHealth
 
 MAX_CUSTOM_PY_FILES = 40
 MAX_FILE_BYTES = 256 * 1024
+SAFE_IDENT_RE = re.compile(r"^[A-Za-z0-9_.-]{1,100}$")
+
+
+def validate_repo_slug(owner: str, repo: str) -> tuple[str, str]:
+    o, r = owner.strip(), repo.strip()
+    if not SAFE_IDENT_RE.match(o) or not SAFE_IDENT_RE.match(r) or ".." in o or ".." in r:
+        raise ValueError(f"Invalid GitHub repository slug: {owner}/{repo}")
+    return o, r
 
 
 class GitHubClient:
+    """Strictly read-only GitHub client (never issues POST/PUT/PATCH/DELETE)."""
+
     def __init__(self, gateways: GatewayRegistry, http: GatewayHttpClient) -> None:
         self.gateways = gateways
         self.http = http
@@ -31,7 +42,7 @@ class GitHubClient:
             )
         t0 = time.perf_counter()
         try:
-            resp = await self.http.request(
+            resp, attempts = await self.http.request_with_meta(
                 connector="github",
                 base_url=url,
                 method="GET",
@@ -42,19 +53,20 @@ class GitHubClient:
             ms = int((time.perf_counter() - t0) * 1000)
             if resp.status_code == 200:
                 login = resp.json().get("login", "authenticated")
-                scopes = resp.headers.get("x-oauth-scopes", "read-only")
                 return ConnectorHealth(
                     name="github",
                     gateway_host_masked=self.gateways.masked_host("github"),
                     status="OK",
                     latency_ms=ms,
-                    proof_detail=f"GET /user -> 200 OK (@{login}, scopes: {scopes or 'baseline'})",
+                    attempts=attempts,
+                    proof_detail=f"GET /user -> 200 OK (@{login}, read-only ingestion enforced)",
                 )
             return ConnectorHealth(
                 name="github",
                 gateway_host_masked=self.gateways.masked_host("github"),
                 status="DEGRADED",
                 latency_ms=ms,
+                attempts=attempts,
                 proof_detail=f"HTTP {resp.status_code}",
             )
         except Exception as exc:
@@ -67,6 +79,7 @@ class GitHubClient:
             )
 
     async def get_repo_metadata(self, owner: str, repo: str) -> dict[str, Any]:
+        owner, repo = validate_repo_slug(owner, repo)
         url = self.gateways.require("github")
         resp = await self.http.request(
             connector="github",
@@ -81,7 +94,9 @@ class GitHubClient:
         return resp.json()
 
     async def fetch_python_files(self, owner: str, repo: str, ref: str = "main") -> dict[str, str]:
-        """Fetch bounded set of .py files from a GitHub repo via Contents/Trees API."""
+        owner, repo = validate_repo_slug(owner, repo)
+        if not SAFE_IDENT_RE.match(ref):
+            raise ValueError(f"Invalid Git ref: {ref}")
         url = self.gateways.require("github")
         tree_resp = await self.http.request(
             connector="github",
@@ -100,7 +115,7 @@ class GitHubClient:
             if len(files) >= MAX_CUSTOM_PY_FILES:
                 break
             path = str(item.get("path", ""))
-            if item.get("type") != "blob" or not path.endswith(".py"):
+            if item.get("type") != "blob" or not path.endswith(".py") or ".." in path:
                 continue
             if int(item.get("size") or 0) > MAX_FILE_BYTES:
                 continue

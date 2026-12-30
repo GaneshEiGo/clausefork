@@ -1,12 +1,4 @@
-"""Box Sprites Connector client.
-
-Respects verified Box connector limits:
-- Upload <= 50 MiB (enforced at 45 MiB), NO chunked uploads.
-- Download <= 64 MiB (Range header support).
-- Multipart upload strictly places `attributes` JSON field BEFORE `file`.
-- NO delete/sharing/admin calls; handles 409 item_name_in_use via replace endpoint.
-- Exponential backoff retry on transient `oauth_unreachable` blips.
-"""
+"""Box Sprites Connector client with HTTP 500 exponential backoff & retry telemetry."""
 
 from __future__ import annotations
 
@@ -50,31 +42,37 @@ class BoxClient:
             )
         t0 = time.perf_counter()
         try:
-            resp = await self.http.request(
+            resp, attempts = await self.http.request_with_meta(
                 connector="box",
                 base_url=url,
                 method="GET",
                 path="/2.0/folders/0/items",
                 params={"limit": 5},
+                timeout=4.5,
                 max_retries=2,
                 retry_on_oauth_blip=True,
+                retry_on_500=True,
             )
             ms = int((time.perf_counter() - t0) * 1000)
             if resp.status_code == 200:
                 count = len(resp.json().get("entries", []))
+                retry_note = f", recovered after {attempts} attempts" if attempts > 1 else ""
                 return ConnectorHealth(
                     name="box",
                     gateway_host_masked=self.gateways.masked_host("box"),
                     status="OK",
                     latency_ms=ms,
-                    proof_detail=f"GET /2.0/folders/0/items -> 200 OK ({count} root entries)",
+                    attempts=attempts,
+                    recovered_after_retry=attempts > 1,
+                    proof_detail=f"GET /2.0/folders/0/items -> 200 OK ({count} root entries{retry_note})",
                 )
             return ConnectorHealth(
                 name="box",
                 gateway_host_masked=self.gateways.masked_host("box"),
                 status="DEGRADED",
                 latency_ms=ms,
-                proof_detail=f"HTTP {resp.status_code}",
+                attempts=attempts,
+                proof_detail=f"HTTP {resp.status_code} after {attempts} attempt(s)",
             )
         except Exception as exc:
             return ConnectorHealth(
@@ -93,8 +91,10 @@ class BoxClient:
             method="GET",
             path=f"/2.0/folders/{folder_id}/items",
             params={"fields": "id,name,type,size,sha1", "limit": 100},
+            timeout=10.0,
             max_retries=3,
             retry_on_oauth_blip=True,
+            retry_on_500=True,
         )
         if resp.status_code != 200:
             raise GatewayHttpError("box", resp.status_code, resp.text[:200])
@@ -110,6 +110,7 @@ class BoxClient:
             headers={"Range": f"bytes=0-{MAX_DOWNLOAD_BYTES - 1}"},
             max_retries=3,
             retry_on_oauth_blip=True,
+            retry_on_500=True,
             timeout=45.0,
         )
         if resp.status_code not in (200, 206):
@@ -117,7 +118,6 @@ class BoxClient:
         return resp.content
 
     async def ensure_folder(self, name: str, parent_id: str = "0") -> str:
-        """Create a folder or reuse existing ID on 409 conflict (no delete needed)."""
         entries = await self.list_folder_items(parent_id)
         for item in entries:
             if item.get("type") == "folder" and item.get("name") == name:
@@ -131,6 +131,7 @@ class BoxClient:
             json_body={"name": name, "parent": {"id": str(parent_id)}},
             max_retries=3,
             retry_on_oauth_blip=True,
+            retry_on_500=True,
         )
         if resp.status_code in (200, 201):
             return str(resp.json()["id"])
@@ -150,11 +151,9 @@ class BoxClient:
         file_bytes: bytes,
         content_type: str = "application/octet-stream",
     ) -> tuple[str, bool]:
-        """Upload file with strict attributes-before-file ordering; returns (file_id, reused)."""
         if len(file_bytes) > MAX_UPLOAD_BYTES:
             raise ValueError(f"Box upload '{file_name}' exceeds 45 MiB safety cap")
 
-        # Pre-flight duplicate guard (avoids littering Box since delete is forbidden)
         existing = await self.list_folder_items(parent_folder_id)
         for item in existing:
             if item.get("type") == "file" and item.get("name") == file_name:
@@ -174,6 +173,7 @@ class BoxClient:
             files=multipart,
             max_retries=3,
             retry_on_oauth_blip=True,
+            retry_on_500=True,
             timeout=60.0,
         )
         if resp.status_code in (200, 201):
@@ -199,6 +199,7 @@ class BoxClient:
             files=[("file", (file_name, file_bytes, content_type))],
             max_retries=3,
             retry_on_oauth_blip=True,
+            retry_on_500=True,
             timeout=60.0,
         )
         if resp.status_code in (200, 201):

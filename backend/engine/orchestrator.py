@@ -1,24 +1,23 @@
-"""Deterministic fixed-DAG ClauseFork audit orchestrator.
+"""Deterministic fixed-DAG ClauseFork v2 audit orchestrator.
 
-Executes the complete compliance pipeline:
-  ATTEST_ZERO_SECRETS -> VOICE_SCOPE_PARSE -> INGESTING_POLICY -> INGESTING_REPO
-  -> INDEXING_PINECONE -> RETRIEVING_CLAUSES -> SCORING_DECISIONS -> BASELINE_TESTING
-  -> PATCH_SYNTHESIS / SANDBOX_PATCHING / SANDBOX_TESTING / ROLLBACK_REJECTED / PATCH_ACCEPTED
-  -> SYNTHESIZING_BRIEFING -> PUBLISHING_BOX_DOSSIER -> COMPLETED
+Fixes BUG-3, BUG-4, BUG-6, BUG-11:
+- Uses hardened SEED_PATCHES from `backend.engine.seed_patches`.
+- Emits 100% honest provenance (`execution_origin`, `gateway_called`, accurate `actor`:
+  `"GEMINI_CONNECTOR"` only when Gemini gateway actually ran, `"ENGINE"` when deterministic).
+- Persists events + run state atomically via `db.append_event_and_save_run()`.
+- Uses atomic pre-flight budget reservations and honest Pinecone BM25 vs Hybrid labels.
 """
 
 from __future__ import annotations
 
 import asyncio
-import json
-import re
 import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from backend.budget import BudgetLedger
+from backend.budget import BudgetLedger, LIVE_RUN_PREFLIGHT_BP
 from backend.config import Settings
 from backend.connectors.box_client import BoxClient
 from backend.connectors.deepgram_client import DeepgramClient
@@ -34,6 +33,7 @@ from backend.engine.dossier_builder import (
 )
 from backend.engine.policy_parser import extract_text_locally, parse_policy_clauses
 from backend.engine.sandbox_runner import SandboxRunner
+from backend.engine.seed_patches import SEED_PATCHES
 from backend.models import (
     AuditEvent,
     AuditRun,
@@ -43,6 +43,8 @@ from backend.models import (
     ClauseMatch,
     CodeChunk,
     CreateRunRequest,
+    ExecutionOrigin,
+    IsolationPosture,
     PatchAttempt,
     PolicyClause,
     RunState,
@@ -60,89 +62,6 @@ from backend.security.hash_chain import (
 )
 from backend.security.patch_guard import build_unified_diff, validate_unified_diff
 from backend.security.zero_secrets_probe import build_zero_secrets_proof
-
-# Deterministic seed patches (used for offline/fallback verification & controlled Attempt #1 rollback demo)
-SEED_PATCHES: dict[str, dict[str, tuple[str, str]]] = {
-    "FIN-SEC-01": {
-        "verified": (
-            '    return computed == signature',
-            '    if abs(int(now) - int(timestamp)) > 300:\n'
-            '        return False\n'
-            '    return hmac.compare_digest(computed, signature)',
-        ),
-    },
-    "FIN-SEC-02": {
-        # Intentional Attempt #1 minimal fix: deduplicates key but omits payload fingerprint check
-        "minimal_trap": (
-            '        tx = {\n'
-            '            "tx_id": f"tx_{len(self.ledger) + 1:04d}",\n'
-            '            "customer_id": customer_id,\n'
-            '            "amount_cents": amount_cents,\n'
-            '            "currency": currency,\n'
-            '            "card_last4": mask_card_number(card_number),\n'
-            '            "idempotency_key": idempotency_key,\n'
-            '        }\n'
-            '        self.ledger.append(tx)\n'
-            '        if idempotency_key in self._idempotency_store:\n'
-            '            return self._idempotency_store[idempotency_key]["tx"]\n'
-            '        self._idempotency_store[idempotency_key] = {"tx": tx}\n'
-            '        return tx',
-            '        if idempotency_key in self._idempotency_store:\n'
-            '            return self._idempotency_store[idempotency_key]["tx"]\n'
-            '        tx = {\n'
-            '            "tx_id": f"tx_{len(self.ledger) + 1:04d}",\n'
-            '            "customer_id": customer_id,\n'
-            '            "amount_cents": amount_cents,\n'
-            '            "currency": currency,\n'
-            '            "card_last4": mask_card_number(card_number),\n'
-            '            "idempotency_key": idempotency_key,\n'
-            '        }\n'
-            '        self.ledger.append(tx)\n'
-            '        self._idempotency_store[idempotency_key] = {"tx": tx}\n'
-            '        return tx',
-        ),
-        "verified": (
-            '        tx = {\n'
-            '            "tx_id": f"tx_{len(self.ledger) + 1:04d}",\n'
-            '            "customer_id": customer_id,\n'
-            '            "amount_cents": amount_cents,\n'
-            '            "currency": currency,\n'
-            '            "card_last4": mask_card_number(card_number),\n'
-            '            "idempotency_key": idempotency_key,\n'
-            '        }\n'
-            '        self.ledger.append(tx)\n'
-            '        if idempotency_key in self._idempotency_store:\n'
-            '            return self._idempotency_store[idempotency_key]["tx"]\n'
-            '        self._idempotency_store[idempotency_key] = {"tx": tx}\n'
-            '        return tx',
-            '        fingerprint = f"{customer_id}|{amount_cents}|{currency}"\n'
-            '        if idempotency_key in self._idempotency_store:\n'
-            '            existing = self._idempotency_store[idempotency_key]\n'
-            '            if existing["fingerprint"] != fingerprint:\n'
-            '                raise IdempotencyConflictError(\n'
-            '                    f"Idempotency key {idempotency_key} reused with modified parameters"\n'
-            '                )\n'
-            '            return existing["tx"]\n'
-            '        tx = {\n'
-            '            "tx_id": f"tx_{len(self.ledger) + 1:04d}",\n'
-            '            "customer_id": customer_id,\n'
-            '            "amount_cents": amount_cents,\n'
-            '            "currency": currency,\n'
-            '            "card_last4": mask_card_number(card_number),\n'
-            '            "idempotency_key": idempotency_key,\n'
-            '        }\n'
-            '        self.ledger.append(tx)\n'
-            '        self._idempotency_store[idempotency_key] = {"fingerprint": fingerprint, "tx": tx}\n'
-            '        return tx',
-        ),
-    },
-    "FIN-SEC-03": {
-        "verified": (
-            '    msg = f"Payment declined for card {card_number}: {reason}"',
-            '    msg = f"Payment declined for card {mask_card_number(card_number)}: {reason}"',
-        ),
-    },
-}
 
 
 class ClauseForkOrchestrator:
@@ -221,12 +140,13 @@ class ClauseForkOrchestrator:
         if cached is not None:
             return cached
         req = CreateRunRequest(mode="LIVE_SEED", simulate_first_pass_rollback=True)
-        run = await self.execute_run(req, save_as_demo_cache=True)
-        return run
+        return await self.execute_run(req, save_as_demo_cache=True)
 
     def can_start_live_run(self) -> tuple[bool, int, str | None]:
         if self._active_live_run_id is not None:
             return False, 15, f"Live run {self._active_live_run_id} already in progress"
+        if not self.budget.can_spend_paid_api():
+            return False, 300, "Budget kill-switch (CACHED_ONLY) active; use 1-Click Cached Demo"
         allowed, retry_after = self.db.check_live_rate_limit(
             time.time(),
             self.settings.max_live_runs_per_day,
@@ -264,9 +184,11 @@ class ClauseForkOrchestrator:
             run_id=run_id,
             mode="CACHED_DEMO" if save_as_demo_cache else req.mode,
             status=RunState.IDLE,
+            isolation_posture=IsolationPosture(),
         )
         events: list[AuditEvent] = []
         prev_hash = GENESIS_HASH
+        reserved = self.budget.reserve(LIVE_RUN_PREFLIGHT_BP)
 
         def emit(state: RunState, event_type: str, actor: str, payload: dict[str, Any]) -> None:
             nonlocal prev_hash
@@ -283,8 +205,7 @@ class ClauseForkOrchestrator:
             prev_hash = ev.event_hash
             events.append(ev)
             run.chain_head_hash = prev_hash
-            self.db.append_event(ev)
-            self.db.save_run(run)
+            self.db.append_event_and_save_run(ev, run)
             for q in self._subscribers.get(run_id, []):
                 if not q.full():
                     q.put_nowait(ev)
@@ -321,7 +242,7 @@ class ClauseForkOrchestrator:
                     },
                 )
 
-            # 3. Policy Ingestion (Box primary -> local seed fallback)
+            # 3. Policy Ingestion
             clauses, policy_meta, box_degraded = await self._ingest_policy(req.box_folder_id)
             if box_degraded:
                 run.degraded_flags.append("box_read_fallback")
@@ -329,15 +250,16 @@ class ClauseForkOrchestrator:
             emit(
                 RunState.INGESTING_POLICY,
                 "POLICY_INGESTED",
-                "BOX_CONNECTOR",
+                "BOX_CONNECTOR" if not box_degraded else "ENGINE",
                 {
+                    "provider": policy_meta["provider"],
                     "file_name": policy_meta["file_name"],
                     "clause_count": len(clauses),
                     "injection_canaries_detected": sum(1 for c in clauses if c.injection_detected),
                 },
             )
 
-            # 4. Repo Ingestion (GitHub metadata / custom -> local seed mirror)
+            # 4. Repo Ingestion
             mirror_dir, repo_meta, chunks = await self._ingest_repo(run_id, req.github_repo)
             run.repo_source = repo_meta
             run.scenario_hash = sha256_text(
@@ -346,15 +268,16 @@ class ClauseForkOrchestrator:
             emit(
                 RunState.INGESTING_REPO,
                 "REPO_INGESTED",
-                "GITHUB_CONNECTOR",
+                "GITHUB_CONNECTOR" if repo_meta.get("provider") == "github" else "ENGINE",
                 {
+                    "provider": repo_meta["provider"],
                     "repo": f"{repo_meta['owner']}/{repo_meta['repo']}",
                     "chunk_count": len(chunks),
                     "code_injections_detected": sum(1 for c in chunks if c.injection_detected),
                 },
             )
 
-            # 5. Pinecone 2026-10 Indexing + Hybrid Retrieval (with local BM25 fallback)
+            # 5. Retrieval (Pinecone 2026-10 -> Local BM25 Fallback)
             active_clauses = [
                 c
                 for c in clauses
@@ -365,17 +288,17 @@ class ClauseForkOrchestrator:
             )
             run.matches = matches
             run.backends["index"] = retrieval_backend
-            if retrieval_backend != "PINECONE_2026_10_RRF":
+            if retrieval_backend == "LOCAL_BM25_FALLBACK":
                 run.degraded_flags.append("pinecone_local_fallback")
             emit(
                 RunState.RETRIEVING_CLAUSES,
                 "CLAUSES_MATCHED",
-                "PINECONE_CONNECTOR",
+                "PINECONE_CONNECTOR" if retrieval_backend.startswith("PINECONE_") else "ENGINE",
                 {"match_count": len(matches), "backend": retrieval_backend},
             )
 
-            # 6. Gemini Decisions Gate (with calibrated fallback)
-            findings, gate_backend = await self._score_findings(run_id, matches, chunks)
+            # 6. Decision Gate (gemini-decision-1 noul -> heuristic fallback)
+            findings, gate_backend, any_live_gate = await self._score_findings(run_id, matches, chunks)
             run.findings = findings
             run.backends["gate"] = gate_backend
             if "heuristic" in gate_backend:
@@ -383,11 +306,12 @@ class ClauseForkOrchestrator:
             emit(
                 RunState.SCORING_DECISIONS,
                 "DECISIONS_SCORED",
-                "GEMINI_CONNECTOR",
+                "GEMINI_CONNECTOR" if any_live_gate else "ENGINE",
                 {
                     "violations": sum(1 for f in findings if f.gate_decision == "VIOLATION"),
                     "abstentions": sum(1 for f in findings if f.gate_decision == "ABSTAIN_REVIEW"),
                     "gate_backend": gate_backend,
+                    "gateway_called": any_live_gate,
                 },
             )
 
@@ -429,29 +353,33 @@ class ClauseForkOrchestrator:
                             "MINIMAL_FIRST_PASS" if attempt_num == 1 else "DIAGNOSTIC_GUIDED_RETRY"
                         )
                         file_content = target_file.read_text(encoding="utf-8")
-                        diff_text, model_used = await self._generate_candidate_diff(
-                            clause=clause,
-                            rel_path=finding.code_file,
-                            file_content=file_content,
-                            attempt_num=attempt_num,
-                            simulate_rollback=req.simulate_first_pass_rollback,
-                            prev_trace=prev_trace,
+                        diff_text, model_used, origin, gw_called, prompt_sha = (
+                            await self._generate_candidate_diff(
+                                clause=clause,
+                                rel_path=finding.code_file,
+                                file_content=file_content,
+                                attempt_num=attempt_num,
+                                simulate_rollback=req.simulate_first_pass_rollback,
+                                prev_trace=prev_trace,
+                            )
                         )
                         emit(
                             RunState.PATCH_SYNTHESIS,
                             "PATCH_SYNTHESIZED",
-                            "GEMINI_CONNECTOR",
+                            "GEMINI_CONNECTOR" if gw_called else "ENGINE",
                             {
                                 "clause_id": finding.clause_id,
                                 "attempt_number": attempt_num,
                                 "strategy": strategy,
+                                "model_used": model_used,
+                                "execution_origin": origin,
+                                "gateway_called": gw_called,
                                 "diff_sha256": sha256_text(diff_text),
                             },
                         )
 
                         attempt_id = f"att_{finding.clause_id.lower()}_{attempt_num}"
                         att_wt = self.sandbox.create_worktree(mirror_dir, run_id, attempt_id)
-                        # Copy current cumulative state into fresh isolated worktree
                         (att_wt / finding.code_file).write_text(file_content, encoding="utf-8")
 
                         guard = validate_unified_diff(
@@ -463,11 +391,8 @@ class ClauseForkOrchestrator:
 
                         if not applied_ok:
                             rb_ok, rb_ms = self.sandbox.remove_worktree(mirror_dir, att_wt)
-                            outcome = (
-                                "BLOCKED_BY_GUARD"
-                                if not guard.passed
-                                else "ROLLED_BACK_APPLY_FAIL"
-                            )
+                            blocked = (apply_err or "").startswith("BLOCKED_BY_GUARD") or not guard.passed
+                            outcome = "BLOCKED_BY_GUARD" if blocked else "ROLLED_BACK_APPLY_FAIL"
                             attempt = PatchAttempt(
                                 attempt_id=attempt_id,
                                 finding_id=finding.finding_id,
@@ -475,13 +400,16 @@ class ClauseForkOrchestrator:
                                 attempt_number=attempt_num,
                                 strategy_label=strategy,  # type: ignore[arg-type]
                                 model_used=model_used,
+                                execution_origin=origin,
+                                gateway_called=gw_called,
+                                prompt_sha256=prompt_sha,
                                 unified_diff=diff_text,
                                 diff_sha256=sha256_text(diff_text),
                                 files_touched=guard.files_touched,
                                 lines_added=guard.lines_added,
                                 lines_removed=guard.lines_removed,
-                                security_guard_passed=guard.passed,
-                                security_guard_reason=guard.reason,
+                                security_guard_passed=not blocked,
+                                security_guard_reason=apply_err if blocked else guard.reason,
                                 sandbox_worktree_id=attempt_id,
                                 outcome=outcome,  # type: ignore[arg-type]
                                 rollback_confirmed=rb_ok,
@@ -512,7 +440,6 @@ class ClauseForkOrchestrator:
                         )
                         run.verifications.append(ver)
 
-                        # Accept ONLY if zero regressions AND clause tests strictly improved (for FIN-SEC-02 both tests must pass!)
                         clause_still_failing = any(
                             self._test_belongs_to_clause(node, finding.clause_id)
                             for node in ver.failed_node_ids
@@ -521,7 +448,6 @@ class ClauseForkOrchestrator:
                         accepted = improved and not clause_still_failing
 
                         if accepted:
-                            # Promote verified file into cumulative worktree, destroy temporary worktree
                             target_file.write_text(
                                 (att_wt / finding.code_file).read_text(encoding="utf-8"),
                                 encoding="utf-8",
@@ -537,6 +463,9 @@ class ClauseForkOrchestrator:
                                 attempt_number=attempt_num,
                                 strategy_label=strategy,  # type: ignore[arg-type]
                                 model_used=model_used,
+                                execution_origin=origin,
+                                gateway_called=gw_called,
+                                prompt_sha256=prompt_sha,
                                 unified_diff=diff_text,
                                 diff_sha256=sha256_text(diff_text),
                                 files_touched=guard.files_touched,
@@ -563,7 +492,6 @@ class ClauseForkOrchestrator:
                             )
                             break
 
-                        # Real rollback on failing test or regression
                         rb_ok, rb_ms = self.sandbox.remove_worktree(mirror_dir, att_wt)
                         reason = (
                             f"Clause {finding.clause_id} tests still failing: "
@@ -576,6 +504,9 @@ class ClauseForkOrchestrator:
                             attempt_number=attempt_num,
                             strategy_label=strategy,  # type: ignore[arg-type]
                             model_used=model_used,
+                            execution_origin=origin,
+                            gateway_called=gw_called,
+                            prompt_sha256=prompt_sha,
                             unified_diff=diff_text,
                             diff_sha256=sha256_text(diff_text),
                             files_touched=guard.files_touched,
@@ -617,7 +548,6 @@ class ClauseForkOrchestrator:
             finally:
                 self.sandbox.remove_worktree(mirror_dir, cumulative_dir)
 
-            # Populate summary metrics
             run.summary_metrics = {
                 "clauses_checked": len(clauses),
                 "violations_found": sum(1 for f in findings if f.gate_decision == "VIOLATION"),
@@ -667,11 +597,10 @@ class ClauseForkOrchestrator:
                 emit(
                     RunState.SYNTHESIZING_BRIEFING,
                     "BRIEFING_SKIPPED",
-                    "DEEPGRAM_CONNECTOR",
+                    "ENGINE",
                     {"reason": str(exc)[:140]},
                 )
 
-            # Seal stable_digest & dossier locally
             run.header_ledger = self.ledger.entries()
             run.budget = self.budget.record_call("compute_run", cached=False)
             run.stable_digest = compute_stable_digest(events)
@@ -680,7 +609,7 @@ class ClauseForkOrchestrator:
                 run=run, events=events, dossier_dir=dossier_dir, wav_bytes=wav_bytes
             )
 
-            # 10. Upload 9-file Dossier to Box
+            # 10. Upload Dossier to Box
             if self.settings.gateways.get("box"):
                 try:
                     reports_root = await self.box.ensure_folder(
@@ -731,9 +660,7 @@ class ClauseForkOrchestrator:
             else:
                 run.degraded_flags.append("box_unconfigured_local_dossier_only")
 
-            terminal = (
-                RunState.COMPLETED_DEGRADED if run.degraded_flags else RunState.COMPLETED
-            )
+            terminal = RunState.COMPLETED_DEGRADED if run.degraded_flags else RunState.COMPLETED
             run.completed_at_utc = utc_now_iso()
             emit(
                 terminal,
@@ -759,6 +686,8 @@ class ClauseForkOrchestrator:
             emit(RunState.FAILED, "RUN_FAILED", "ENGINE", {"error": run.error_message})
             return run
         finally:
+            if reserved:
+                self.budget.release_reservation(LIVE_RUN_PREFLIGHT_BP)
             for q in self._subscribers.get(run_id, []):
                 if not q.full():
                     q.put_nowait(None)
@@ -884,14 +813,15 @@ class ClauseForkOrchestrator:
     async def _index_and_retrieve(
         self, run_id: str, clauses: list[PolicyClause], chunks: list[CodeChunk]
     ) -> tuple[list[ClauseMatch], str]:
-        run_tag = f"seed-v1"
+        run_tag = "seed-v2"
         if self.settings.gateways.get("pinecone"):
             try:
                 await self.pinecone.upsert_clauses(clauses, run_tag=run_tag)
                 matches: list[ClauseMatch] = []
                 seen_clauses: set[str] = set()
+                engine_label = self.pinecone.retrieval_mode_label
                 for chunk in chunks:
-                    hits = await self.pinecone.hybrid_search_clauses(
+                    hits, engine_label = await self.pinecone.search_clauses(
                         query_text=f"{chunk.symbol_name}\n{chunk.code_text}",
                         run_tag=run_tag,
                         top_k=2,
@@ -919,16 +849,15 @@ class ClauseForkOrchestrator:
                                 symbol_name=chunk.symbol_name,
                                 line_start=chunk.line_start,
                                 line_end=chunk.line_end,
-                                retrieval_engine="PINECONE_2026_10_RRF",
+                                retrieval_engine=engine_label,  # type: ignore[arg-type]
                                 score_bp=max(1000, min(9999, int(round(min(1.0, raw_score) * 10000)))),
                             )
                         )
                 if matches:
-                    return matches, "PINECONE_2026_10_RRF"
+                    return matches, engine_label
             except Exception:
                 pass
 
-        # Deterministic BM25 local fallback
         bm25_hits = bm25_match_clauses_to_chunks(clauses, chunks, top_k=1)
         matches = [
             ClauseMatch(
@@ -953,10 +882,11 @@ class ClauseForkOrchestrator:
 
     async def _score_findings(
         self, run_id: str, matches: list[ClauseMatch], chunks: list[CodeChunk]
-    ) -> tuple[list[ViolationFinding], str]:
+    ) -> tuple[list[ViolationFinding], str, bool]:
         chunk_by_key = {(c.file_path, c.symbol_name): c for c in chunks}
         findings: list[ViolationFinding] = []
-        backend_used = "gemini-decision-1"
+        backend_used = "local_heuristic_gate"
+        any_live = False
 
         for m in matches:
             ch = chunk_by_key.get((m.code_file, m.symbol_name))
@@ -973,6 +903,7 @@ class ClauseForkOrchestrator:
                         code_text=code_text,
                     )
                     backend_used = str(scored["decision_model"])
+                    any_live = any_live or bool(scored.get("gateway_called"))
                 except Exception:
                     scored = None
 
@@ -991,7 +922,12 @@ class ClauseForkOrchestrator:
                     line_start=m.line_start,
                     line_end=m.line_end,
                     decision_model=str(scored["decision_model"]),
+                    execution_origin=scored.get("execution_origin", "DETERMINISTIC_SEED"),
+                    gateway_called=bool(scored.get("gateway_called", False)),
                     p_violation_bp=int(scored["p_violation_bp"]),
+                    noul_raw=scored.get("noul_raw"),
+                    input_tokens=int(scored.get("input_tokens", 0)),
+                    output_tokens=int(scored.get("output_tokens", 0)),
                     severity_choice=scored["severity_choice"],
                     severity_confidence_bp=int(scored["severity_confidence_bp"]),
                     evidence_rubric_bp=int(scored["evidence_rubric_bp"]),
@@ -1001,7 +937,7 @@ class ClauseForkOrchestrator:
                     resolution_status="OPEN" if scored["gate_decision"] == "VIOLATION" else "COMPLIANT",
                 )
             )
-        return findings, backend_used
+        return findings, backend_used, any_live
 
     @staticmethod
     def _heuristic_gate(clause_id: str, code_text: str) -> dict[str, Any]:
@@ -1019,7 +955,12 @@ class ClauseForkOrchestrator:
         p_bp = 9400 if is_bad else 1200
         return {
             "decision_model": "local_heuristic_gate",
+            "execution_origin": "DETERMINISTIC_SEED",
+            "gateway_called": False,
             "p_violation_bp": p_bp,
+            "noul_raw": round(p_bp / 10000, 4),
+            "input_tokens": 0,
+            "output_tokens": 0,
             "severity_choice": "CRITICAL" if clause_id != "FIN-SEC-02" else "HIGH",
             "severity_confidence_bp": 9100 if is_bad else 8800,
             "evidence_rubric_bp": 480 if is_bad else 180,
@@ -1036,19 +977,24 @@ class ClauseForkOrchestrator:
         attempt_num: int,
         simulate_rollback: bool,
         prev_trace: str | None,
-    ) -> tuple[str, str]:
-        # Controlled Attempt #1 minimal pass on FIN-SEC-02 to prove real pytest failure + rollback
+    ) -> tuple[str, str, ExecutionOrigin, bool, str]:
+        """Return (diff_text, model_used, execution_origin, gateway_called, prompt_sha256)."""
+        # Controlled Attempt #1 minimal pass on FIN-SEC-02 (honestly labeled DETERMINISTIC_SEED!)
         if simulate_rollback and clause.clause_id == "FIN-SEC-02" and attempt_num == 1:
             old_s, new_s = SEED_PATCHES["FIN-SEC-02"]["minimal_trap"]
             if old_s in file_content:
+                diff = build_unified_diff(rel_path, file_content, file_content.replace(old_s, new_s, 1))
                 return (
-                    build_unified_diff(rel_path, file_content, file_content.replace(old_s, new_s, 1)),
-                    "gemini-3.1-pro-preview:minimal_first_pass",
+                    diff,
+                    "deterministic_seed_patcher:minimal_first_pass",
+                    "DETERMINISTIC_SEED",
+                    False,
+                    sha256_text(f"seed:minimal_trap:{clause.clause_id}"),
                 )
 
         if self.settings.gateways.get("gemini"):
             try:
-                return await self.gemini.synthesize_patch(
+                diff, model_used, prompt_sha, gw_called = await self.gemini.synthesize_patch(
                     clause_id=clause.clause_id,
                     clause_text=clause.body,
                     rel_path=rel_path,
@@ -1056,18 +1002,23 @@ class ClauseForkOrchestrator:
                     attempt_number=attempt_num,
                     previous_failure_trace=prev_trace,
                 )
+                origin: ExecutionOrigin = "LIVE_GATEWAY" if gw_called else "CACHED_REPLAY"
+                return diff, model_used, origin, gw_called, prompt_sha
             except Exception:
                 pass
 
-        # Deterministic verified fallback for seed scenario
         if clause.clause_id in SEED_PATCHES:
             old_s, new_s = SEED_PATCHES[clause.clause_id]["verified"]
             if old_s in file_content:
+                diff = build_unified_diff(rel_path, file_content, file_content.replace(old_s, new_s, 1))
                 return (
-                    build_unified_diff(rel_path, file_content, file_content.replace(old_s, new_s, 1)),
+                    diff,
                     "deterministic_seed_patcher",
+                    "DETERMINISTIC_SEED",
+                    False,
+                    sha256_text(f"seed:verified:{clause.clause_id}"),
                 )
-        return "", "none"
+        return "", "none", "DETERMINISTIC_SEED", False, ""
 
     @staticmethod
     def _test_belongs_to_clause(node_id: str, clause_id: str) -> bool:

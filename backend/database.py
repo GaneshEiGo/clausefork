@@ -1,4 +1,9 @@
-"""SQLite WAL persistence layer for ClauseFork runs, events, and rate limits."""
+"""SQLite WAL persistence layer for ClauseFork runs, events, and rate limits.
+
+Fixes BUG-11: uses canonical_json(ensure_ascii=False) identically to hash_chain.py
+and browser chain_verifier.js, enables foreign_keys + busy_timeout, and supports
+atomic event-append + run-save transactions.
+"""
 
 from __future__ import annotations
 
@@ -9,6 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from backend.models import AuditEvent, AuditRun
+from backend.security.hash_chain import canonical_json
 
 
 class RunDatabase:
@@ -25,6 +31,8 @@ class RunDatabase:
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA journal_mode=WAL;")
         conn.execute("PRAGMA synchronous=NORMAL;")
+        conn.execute("PRAGMA foreign_keys=ON;")
+        conn.execute("PRAGMA busy_timeout=5000;")
         return conn
 
     def _init_schema(self) -> None:
@@ -54,8 +62,12 @@ class RunDatabase:
                     payload_sha256 TEXT NOT NULL,
                     prev_hash TEXT NOT NULL,
                     event_hash TEXT NOT NULL,
-                    PRIMARY KEY (run_id, seq)
+                    PRIMARY KEY (run_id, seq),
+                    FOREIGN KEY (run_id) REFERENCES audit_runs(run_id) ON DELETE CASCADE
                 );
+
+                CREATE INDEX IF NOT EXISTS idx_audit_runs_created
+                    ON audit_runs(created_at_utc DESC);
 
                 CREATE TABLE IF NOT EXISTS live_run_log (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -64,6 +76,9 @@ class RunDatabase:
                     run_id TEXT NOT NULL
                 );
 
+                CREATE INDEX IF NOT EXISTS idx_live_run_day
+                    ON live_run_log(day_utc);
+
                 CREATE TABLE IF NOT EXISTS budget_state (
                     id INTEGER PRIMARY KEY CHECK (id = 1),
                     payload_json TEXT NOT NULL
@@ -71,35 +86,39 @@ class RunDatabase:
                 """
             )
 
-    def save_run(self, run: AuditRun) -> None:
+    @staticmethod
+    def _upsert_run_cur(conn: sqlite3.Connection, run: AuditRun) -> None:
         payload = run.model_dump_json()
+        conn.execute(
+            """
+            INSERT INTO audit_runs (
+                run_id, mode, status, scenario_hash, created_at_utc,
+                completed_at_utc, chain_head_hash, stable_digest, payload_json
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(run_id) DO UPDATE SET
+                status=excluded.status,
+                scenario_hash=excluded.scenario_hash,
+                completed_at_utc=excluded.completed_at_utc,
+                chain_head_hash=excluded.chain_head_hash,
+                stable_digest=excluded.stable_digest,
+                payload_json=excluded.payload_json
+            """,
+            (
+                run.run_id,
+                run.mode,
+                run.status.value,
+                run.scenario_hash,
+                run.created_at_utc,
+                run.completed_at_utc,
+                run.chain_head_hash,
+                run.stable_digest,
+                payload,
+            ),
+        )
+
+    def save_run(self, run: AuditRun) -> None:
         with self._lock, self._connect() as conn:
-            conn.execute(
-                """
-                INSERT INTO audit_runs (
-                    run_id, mode, status, scenario_hash, created_at_utc,
-                    completed_at_utc, chain_head_hash, stable_digest, payload_json
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(run_id) DO UPDATE SET
-                    status=excluded.status,
-                    scenario_hash=excluded.scenario_hash,
-                    completed_at_utc=excluded.completed_at_utc,
-                    chain_head_hash=excluded.chain_head_hash,
-                    stable_digest=excluded.stable_digest,
-                    payload_json=excluded.payload_json
-                """,
-                (
-                    run.run_id,
-                    run.mode,
-                    run.status.value,
-                    run.scenario_hash,
-                    run.created_at_utc,
-                    run.completed_at_utc,
-                    run.chain_head_hash,
-                    run.stable_digest,
-                    payload,
-                ),
-            )
+            self._upsert_run_cur(conn, run)
 
     def append_event(self, event: AuditEvent) -> None:
         with self._lock, self._connect() as conn:
@@ -117,7 +136,32 @@ class RunDatabase:
                     event.state,
                     event.event_type,
                     event.actor,
-                    json.dumps(event.payload, sort_keys=True, separators=(",", ":")),
+                    canonical_json(event.payload),
+                    event.payload_sha256,
+                    event.prev_hash,
+                    event.event_hash,
+                ),
+            )
+
+    def append_event_and_save_run(self, event: AuditEvent, run: AuditRun) -> None:
+        """Atomically persist both the run snapshot and the new hash-chain event."""
+        with self._lock, self._connect() as conn:
+            self._upsert_run_cur(conn, run)
+            conn.execute(
+                """
+                INSERT INTO audit_events (
+                    run_id, seq, timestamp_utc, state, event_type, actor,
+                    payload_json, payload_sha256, prev_hash, event_hash
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    event.run_id,
+                    event.seq,
+                    event.timestamp_utc,
+                    event.state,
+                    event.event_type,
+                    event.actor,
+                    canonical_json(event.payload),
                     event.payload_sha256,
                     event.prev_hash,
                     event.event_hash,
