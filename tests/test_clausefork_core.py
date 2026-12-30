@@ -371,7 +371,10 @@ class TestSecurityAndInvariants(unittest.TestCase):
 class TestEndToEndSeedAndApi(unittest.TestCase):
     def test_full_seed_orchestrator_with_real_rollback_and_9_of_9_pass(self) -> None:
         with tempfile.TemporaryDirectory() as td:
-            base = load_settings(repo_root=REPO_ROOT)
+            base = load_settings(
+                repo_root=REPO_ROOT,
+                gateways_env_path=Path(td) / "no_gateways.env",
+            )
             data_dir = Path(td) / "data"
             sandbox_root = Path(td) / "sandbox"
             settings = replace(

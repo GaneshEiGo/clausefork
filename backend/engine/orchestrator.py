@@ -817,42 +817,50 @@ class ClauseForkOrchestrator:
         if self.settings.gateways.get("pinecone"):
             try:
                 await self.pinecone.upsert_clauses(clauses, run_tag=run_tag)
-                matches: list[ClauseMatch] = []
-                seen_clauses: set[str] = set()
+                best_by_clause: dict[str, tuple[float, PolicyClause, CodeChunk, dict[str, Any]]] = {}
                 engine_label = self.pinecone.retrieval_mode_label
+                top_k = min(max(len(clauses), 5), 10)
                 for chunk in chunks:
                     hits, engine_label = await self.pinecone.search_clauses(
                         query_text=f"{chunk.symbol_name}\n{chunk.code_text}",
                         run_tag=run_tag,
-                        top_k=2,
+                        top_k=top_k,
                     )
                     for hit in hits:
                         cid = str(hit.get("clause_id") or "")
-                        if not cid or cid in seen_clauses:
+                        if not cid:
                             continue
                         clause = next((c for c in clauses if c.clause_id == cid), None)
                         if not clause:
                             continue
-                        seen_clauses.add(cid)
-                        raw_score = float(hit.get("_score", 0.85))
-                        matches.append(
-                            ClauseMatch(
-                                match_id=f"m_{sha256_text(cid + chunk.chunk_id)[:12]}",
-                                run_id=run_id,
-                                clause_id=clause.clause_id,
-                                clause_title=clause.title,
-                                clause_text=clause.body,
-                                box_file_id=str(hit.get("box_file_id", clause.box_file_id)),
-                                box_file_name=str(hit.get("box_file_name", clause.box_file_name)),
-                                chunk_sha256=clause.chunk_sha256,
-                                code_file=chunk.file_path,
-                                symbol_name=chunk.symbol_name,
-                                line_start=chunk.line_start,
-                                line_end=chunk.line_end,
-                                retrieval_engine=engine_label,  # type: ignore[arg-type]
-                                score_bp=max(1000, min(9999, int(round(min(1.0, raw_score) * 10000)))),
-                            )
+                        raw_score = float(hit.get("_score", 0.0))
+                        prev = best_by_clause.get(cid)
+                        if prev is None or raw_score > prev[0]:
+                            best_by_clause[cid] = (raw_score, clause, chunk, hit)
+                matches: list[ClauseMatch] = []
+                for cid in sorted(best_by_clause):
+                    raw_score, clause, chunk, hit = best_by_clause[cid]
+                    if raw_score <= 0.0:
+                        continue
+                    norm_score = raw_score / (raw_score + 1.0)
+                    matches.append(
+                        ClauseMatch(
+                            match_id=f"m_{sha256_text(cid + chunk.chunk_id)[:12]}",
+                            run_id=run_id,
+                            clause_id=clause.clause_id,
+                            clause_title=clause.title,
+                            clause_text=clause.body,
+                            box_file_id=str(hit.get("box_file_id", clause.box_file_id)),
+                            box_file_name=str(hit.get("box_file_name", clause.box_file_name)),
+                            chunk_sha256=clause.chunk_sha256,
+                            code_file=chunk.file_path,
+                            symbol_name=chunk.symbol_name,
+                            line_start=chunk.line_start,
+                            line_end=chunk.line_end,
+                            retrieval_engine=engine_label,  # type: ignore[arg-type]
+                            score_bp=max(1000, min(9900, int(round(norm_score * 10000)))),
                         )
+                    )
                 if matches:
                     return matches, engine_label
             except Exception:
