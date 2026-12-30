@@ -64,7 +64,7 @@ function renderKpis(run) {
   $("kpi-rollback-sub").textContent = "rolled back → verified";
   $("kpi-auth").textContent = String(att.auth_headers_sent_total ?? 0);
   $("kpi-secrets").textContent = String(att.secret_pattern_matches_in_workspace ?? 0);
-  $("kpi-secrets-sub").textContent = `${att.workspace_files_scanned ?? 0} files scanned · env 0`;
+  $("kpi-secrets-sub").textContent = `${att.workspace_files_scanned_count ?? 0} files scanned · env ${att.secret_pattern_matches_in_env ?? 0}`;
 
   const stText = run.status || "COMPLETED";
   $("run-status-text").textContent = stText;
