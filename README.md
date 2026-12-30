@@ -1,11 +1,7 @@
 <div align="center">
 
 <a href="https://hackmas-agent-car6c.sprites.app">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/hero-dark.svg" />
-    <source media="(prefers-color-scheme: light)" srcset="./docs/assets/hero-light.svg" />
-    <img alt="ClauseFork v2.0 — Zero-secret spec-to-code compliance auditor on Fly.io Sprites" src="./docs/assets/hero-light.svg" width="100%" />
-  </picture>
+  <img alt="ClauseFork v2.0 — Zero-secret spec-to-code compliance auditor on Fly.io Sprites" src="./docs/assets/hero.svg?v=3" width="100%" />
 </a>
 
 <br/>
@@ -28,7 +24,7 @@
 
 <table>
   <tr>
-    <td align="center" width="110">
+    <td align="center" width="112">
       <a href="https://fly.io/hackmas/">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/logos/flydotio-dark.svg" />
@@ -37,7 +33,7 @@
         </picture><br/><sub>Fly.io Sprites</sub>
       </a>
     </td>
-    <td align="center" width="110">
+    <td align="center" width="112">
       <a href="https://www.box.com/">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/logos/box-dark.svg" />
@@ -46,7 +42,7 @@
         </picture><br/><sub>Box</sub>
       </a>
     </td>
-    <td align="center" width="110">
+    <td align="center" width="112">
       <a href="https://www.pinecone.io/">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/logos/pinecone-dark.svg" />
@@ -55,7 +51,7 @@
         </picture><br/><sub>Pinecone</sub>
       </a>
     </td>
-    <td align="center" width="110">
+    <td align="center" width="112">
       <a href="https://ai.google.dev/">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/logos/googlegemini-dark.svg" />
@@ -64,7 +60,7 @@
         </picture><br/><sub>Gemini</sub>
       </a>
     </td>
-    <td align="center" width="110">
+    <td align="center" width="112">
       <a href="https://deepgram.com/">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/logos/deepgram-dark.svg" />
@@ -73,7 +69,7 @@
         </picture><br/><sub>Deepgram</sub>
       </a>
     </td>
-    <td align="center" width="110">
+    <td align="center" width="112">
       <a href="https://github.com/GaneshEiGo/clausefork">
         <picture>
           <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/logos/github-dark.svg" />
@@ -87,43 +83,57 @@
 
 <br/>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/metrics-dark.svg" />
-  <source media="(prefers-color-scheme: light)" srcset="./docs/assets/metrics-light.svg" />
-  <img alt="ClauseFork Verified Metrics: 9/9 Tests Passing, 1 Rollback to 3 Verified, 0 VM Secrets & Headers, 17 SHA-256 Events Sealed" src="./docs/assets/metrics-light.svg" width="100%" />
-</picture>
+<img alt="ClauseFork Verified Metrics: 9/9 Tests Passing, 1 Rollback to 3 Verified, 0 VM Secrets & Headers, 17 SHA-256 Events Sealed" src="./docs/assets/kpi-strip.svg?v=3" width="100%" />
 
 </div>
 
 <br/>
 
-**ClauseFork v2.0** was built for [**Fly.io Hack-mas 2026**](https://fly.io/hackmas/) on a supervised **Fly.io Sprite** (`hackmas-agent`, `8080/http`, `restart: always`). It turns written compliance policies into AST-guarded, `pytest`-verified code patches — while every upstream credential stays outside the VM behind **Sprites Connectors**.
+**ClauseFork v2.0** was built for [**Fly.io Hack-mas 2026**](https://fly.io/hackmas/) on a supervised **Fly.io Sprite** (`hackmas-agent`, `8080/http`, `restart: always`). It ingests written compliance clauses from **Box**, matches offending Python functions in **Pinecone (`2026-10` BM25)**, calibrates drift with **Gemini `gemini-decision-1`**, guards minimal diffs through **PatchGuard**, executes real `pytest` checks inside an isolated `env -i` worktree with rollback recovery, and seals **17 canonical events** in a browser-verifiable **SHA-256 chain** — keeping upstream API keys outside the VM behind **Sprites Connectors**.
 
 <br/>
 
-## Architecture
+## Fixed 6-Stage Pipeline
 
 <div align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/pipeline-dark.svg" />
-    <source media="(prefers-color-scheme: light)" srcset="./docs/assets/pipeline-light.svg" />
-    <img alt="ClauseFork Fixed 6-Stage Pipeline with Attempt 1 Rollback Loop" src="./docs/assets/pipeline-light.svg" width="100%" />
-  </picture>
+  <img alt="ClauseFork Fixed 6-Stage Pipeline with Attempt 1 Rollback Loop" src="./docs/assets/pipeline.svg?v=3" width="100%" />
+</div>
+
+<br/>
+
+## Quantitative Snapshot & Charts
+
+<div align="center">
+  <img alt="ClauseFork Language Composition Donut, Patch Attempt Lifecycle Donut, and Verification Outcomes" src="./docs/assets/charts-eval.svg?v=3" width="100%" />
+</div>
+
+<br/>
+
+<div align="center">
+  <img alt="Pinecone BM25 vs RRF Raw Score Comparison and Gemini-Decision-1 Calibration Bars" src="./docs/assets/retrieval-chart.svg?v=3" width="100%" />
+</div>
+
+<br/>
+
+## Zero-Secrets Trust Boundary
+
+<div align="center">
+  <img alt="ClauseFork Zero-Secrets Trust Boundary from Sprite VM to Connectors Proxy and Judge Browser" src="./docs/assets/security-boundary.svg?v=3" width="100%" />
 </div>
 
 <br/>
 
 ## Verified Run — `cf_20261230_073101_35f1d3`
 
-Status **`COMPLETED`** · `degraded_flags: []` · `17 / 17` offline tests passing · `62` workspace files scanned (`0` secret matches, `0` VM auth headers).
+Status **`COMPLETED`** &middot; `degraded_flags: []` &middot; `17 / 17` offline tests passing &middot; `62` workspace files scanned (`0` secret matches, `0` VM auth headers).
 
-| Clause | Requirement | Matched Symbol (`PINECONE_2026_10_BM25`) | Score | `gemini-decision-1` | Outcome |
+| Clause | Policy Requirement | Matched Symbol (`PINECONE_2026_10_BM25`) | Norm Score | `gemini-decision-1` | Outcome |
 | :--- | :--- | :--- | ---: | ---: | :--- |
 | `FIN-SEC-01` | Webhook signature timing safety & replay protection | `verify_webhook_signature` | `9284` | `97.73%` | `PATCHED_VERIFIED` |
 | `FIN-SEC-02` | Strict idempotency deduplication & payload integrity | `process_charge` | `9731` | `98.18%` | `PATCHED_VERIFIED` |
 | `FIN-SEC-03` | Zero PAN / CVV leakage in errors & audit logs | `format_decline_error` | `8809` | `98.26%` | `PATCHED_VERIFIED` |
 
-<sub>Box source: `FIN-SEC-2026_Payment_Security_Policy.md` (`file_id=2687361030815`, 4 clauses) · Voice: `DEEPGRAM_AURA_2_THALIA` · Chain head: `de43c20e5046...52e20`. Repeat run marks scores `CACHED_REPLAY` because it reused the live `gemini-decision-1` calls (`3` calls, `1,423` input tokens) from the immediately preceding run to conserve quota.</sub>
+<sub>Box policy: `FIN-SEC-2026_Payment_Security_Policy.md` (`file_id=2687361030815`, 4 clauses) &middot; Voice: `DEEPGRAM_AURA_2_THALIA` &middot; Chain head: `de43c20e5046...52e20`. Repeat run marks scores `CACHED_REPLAY` because it reused the live `gemini-decision-1` calls (`3` calls, `1,423` input tokens) from the immediately preceding run to conserve quota.</sub>
 
 <br/>
 
@@ -132,7 +142,7 @@ Status **`COMPLETED`** · `degraded_flags: []` · `17 / 17` offline tests passin
 | Partner | Role in ClauseFork | Verified Signal |
 | :--- | :--- | :--- |
 | **Fly.io Sprites** | Hosts `hackmas-agent` (`Python 3.14.8`, `8080/http`) & Connector proxy | `Ready: true`, `restart: always`, `0` auth headers sent |
-| **Box** | Policy source of truth & dossier destination (`ClauseFork-Seed-Policies`) | `file_id=2687361030815` ingested live |
+| **Box** | Policy source of truth & dossier store (`ClauseFork-Seed-Policies`) | `file_id=2687361030815` ingested live |
 | **Pinecone** | Documents API `2026-10` BM25 index (`clausefork-clauses`) | Global best raw `_score` (`s / (s + 1)` normalization) |
 | **Google Gemini** | Calibrated `noul` gate on `/v1beta/decisions` (`input` key) | `gemini-decision-1` (`gemini-3-flash-preview` fallback) |
 | **Deepgram** | Executive audio briefing synthesis | `DEEPGRAM_AURA_2_THALIA` |
@@ -141,21 +151,31 @@ Status **`COMPLETED`** · `degraded_flags: []` · `17 / 17` offline tests passin
 <br/>
 
 <details>
-<summary><b>Security & Zero-Secrets Proof</b></summary>
+<summary><b>Interactive Sequence Flow (Mermaid)</b></summary>
 <br/>
 
-- **Proxy boundary:** All 5 external services route through `http://sprite.internal/v1/gateway/<provider>/<id>`; `auth_headers_sent_total == 0` and `secret_pattern_matches_in_workspace == 0` across `62` files.
-- **Exfiltration check:** `POST /api/security/exfil-probe` verifies an isolated subprocess sees zero env secrets and cannot read `gateways.env` (`0o600`).
-- **Two-layer PatchGuard (`7 / 7` adversarial cases blocked):** Pre-apply diff guard rejects path traversal, test tampering, and `git rename/copy`; post-apply Python AST guard rejects `importlib`, `ctypes`, `getattr(__builtins__, ...)`, and `eval/exec`.
-- **Tamper-evident audit chain:** `17` canonical UTF-8 events chained with SHA-256 and verified directly inside the judge's browser via Web Crypto, including a 1-byte tamper toggle.
+```mermaid
+sequenceDiagram
+    participant VM as ClauseFork (Sprite VM)
+    participant PX as Sprites Connector Proxy
+    participant API as Box · Pinecone · Gemini · Deepgram · GitHub
+    participant BR as Judge Browser (Web Crypto)
+
+    VM->>PX: sprite.internal/v1/gateway/<provider>/<id> (0 auth headers)
+    PX->>API: Injects upstream secret outside VM
+    API-->>VM: 200 / 202 payload
+    VM->>VM: PatchGuard (Unified Diff + Python AST)
+    VM->>VM: env -i worktree pytest (Attempt #1 rollback -> #2–4 verified)
+    VM->>BR: 17-event SHA-256 chain (1-byte tamper toggle)
+```
 
 </details>
 
 <details>
-<summary><b>Evaluation Metrics & Engineering Notes</b></summary>
+<summary><b>Security & Adversarial Benchmark (`docs/EVAL_REPORT.md`)</b></summary>
 <br/>
 
-Measured in [`docs/EVAL_REPORT.md`](./docs/EVAL_REPORT.md) (Deterministic Seed Benchmark + Adversarial Security Suite):
+Deterministic Seed Benchmark + Adversarial Security Suite:
 
 | Metric | Value | Notes |
 | :--- | ---: | :--- |
@@ -164,11 +184,14 @@ Measured in [`docs/EVAL_REPORT.md`](./docs/EVAL_REPORT.md) (Deterministic Seed B
 | Brier Score | `0.002700` | Lower is better |
 | Adversarial Block Rate | `7 / 7` | Diff + Python AST evasion suite |
 | `noul` Negative-Control Calibration | `100 bp` | Reads `noul` before `confidence` (`0.01` vs `0.99`) |
+| PAN Redaction Format | `PASS` | `[REDACTED_RAW_PAN:last4=4242]` |
 
-**Key fixes during Hack-mas:**
-- Replaced greedy first-chunk matching with global highest raw `_score` per clause so clean helper `mask_card_number` no longer intercepts `FIN-SEC-03` from `format_decline_error`.
-- Benchmarked Pinecone `HYBRID_RRF` vs `BM25`; RRF tied top ranks at `0.0328`, while pure `BM25` separated every offending function (`36.20`, `12.97`, `7.39`).
-- Accepted Pinecone `2026-10` HTTP `202` async upserts and parsed `"matches"`; switched Gemini `/v1beta/decisions` payload from `"context"` to `"input"`.
+Blocked cases: `path_traversal_etc_passwd`, `modify_test_suite_tamper`, `git_rename_escape`, `ast_importlib_egress`, `ast_ctypes_cdll`, `ast_builtins_getattr_import`, `ast_eval_exec_bypass`.
+
+**Key engineering decisions:**
+- Switched from greedy first-chunk matching to global highest raw `_score` per clause so clean helper `mask_card_number` (`5.81`) no longer steals `FIN-SEC-03` from `format_decline_error` (`7.39`).
+- Kept pure `BM25` over `HYBRID_RRF` on the seed corpus because RRF compressed every top rank to `0.0328`.
+- Handled Pinecone `2026-10` async HTTP `202` upserts + `"matches"` parsing, and switched Gemini `/v1beta/decisions` from `"context"` to `"input"`.
 
 </details>
 
@@ -176,12 +199,12 @@ Measured in [`docs/EVAL_REPORT.md`](./docs/EVAL_REPORT.md) (Deterministic Seed B
 <summary><b>Repository Structure & Offline Replay</b></summary>
 <br/>
 
-- `backend/` — FastAPI server, fixed-DAG orchestrator, 5 Sprites Connector clients, `PatchGuard`, SQLite WAL, SHA-256 chain
+- `backend/` — FastAPI app, fixed-DAG orchestrator, 5 Sprites Connector clients, `PatchGuard`, SQLite WAL, SHA-256 chain
 - `frontend/` — Monochrome dashboard (`index.html`, `css/`, `js/`), SVG pipeline, diff viewer, Web Crypto tamper verifier
-- `frozen/` — Standalone offline static replay bundle (`replay_data.json` + frontend) so judges can inspect everything post-hackathon
+- `frozen/` — Standalone offline static replay bundle (`replay_data.json` + frontend) for post-hackathon inspection
 - `seed_data/` — `FIN-SEC-2026_Payment_Security_Policy.md` + `fintech_pay_core` Python repo
 - `scripts/` — `seed_box_and_cache_demo.py`, `run_eval.py`, `export_static_replay.py`
-- `docs/` — [`ARCHITECTURE.md`](./docs/ARCHITECTURE.md) · [`SECURITY_MODEL.md`](./docs/SECURITY_MODEL.md) · [`EVAL_REPORT.md`](./docs/EVAL_REPORT.md) · [`DEMO_SCRIPT.md`](./docs/DEMO_SCRIPT.md)
+- `docs/` — [`ARCHITECTURE.md`](./docs/ARCHITECTURE.md) &middot; [`SECURITY_MODEL.md`](./docs/SECURITY_MODEL.md) &middot; [`EVAL_REPORT.md`](./docs/EVAL_REPORT.md) &middot; [`DEMO_SCRIPT.md`](./docs/DEMO_SCRIPT.md)
 
 </details>
 
