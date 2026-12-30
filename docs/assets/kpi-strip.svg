@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 144" width="1200" height="144" role="img" aria-label="ClauseFork Verified Metrics">
+  <defs>
+    <filter id="ks" x="-6%" y="-20%" width="112%" height="150%"><feDropShadow dx="0" dy="6" stdDeviation="10" flood-color="#0A0A0C" flood-opacity="0.055"/></filter>
+    <linearGradient id="kp" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#0052FF"/><stop offset="100%" stop-color="#6344F5"/></linearGradient>
+  </defs>
+  <rect x="24" y="14" width="1152" height="110" rx="18" fill="#FFFFFF" stroke="#E6E8EC" stroke-width="1" filter="url(#ks)"/>
+  <line x1="312" y1="34" x2="312" y2="104" stroke="#E6E8EC" stroke-width="1"/>
+  <line x1="600" y1="34" x2="600" y2="104" stroke="#E6E8EC" stroke-width="1"/>
+  <line x1="888" y1="34" x2="888" y2="104" stroke="#E6E8EC" stroke-width="1"/>
+  <text x="168" y="66" text-anchor="middle" font-family="Geist,'SF Pro Display','SF Pro Text',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Inter,'Segoe UI',Arial,sans-serif" font-size="38" font-weight="600" fill="#0A0A0C" letter-spacing="-1.2">9 / 9</text>
+  <text x="168" y="90" text-anchor="middle" font-family="Geist,'SF Pro Display','SF Pro Text',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Inter,'Segoe UI',Arial,sans-serif" font-size="10.5" font-weight="600" fill="#6B707A" letter-spacing="1.2">TESTS PASSING</text>
+  <rect x="108" y="104" width="120" height="2.5" rx="1.25" fill="#E6E8EC"/>
+  <rect x="108" y="104" width="40" height="2.5" rx="1.25" fill="url(#kp)"><animate attributeName="width" values="40;120;120" keyTimes="0;0.38;1" dur="5.5s" repeatCount="indefinite"/></rect>
+  <text x="456" y="66" text-anchor="middle" font-family="Geist,'SF Pro Display','SF Pro Text',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Inter,'Segoe UI',Arial,sans-serif" font-size="38" font-weight="600" fill="#0A0A0C" letter-spacing="-1.2">1 &#8594; 3</text>
+  <text x="456" y="90" text-anchor="middle" font-family="Geist,'SF Pro Display','SF Pro Text',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Inter,'Segoe UI',Arial,sans-serif" font-size="10.5" font-weight="600" fill="#6B707A" letter-spacing="1.2">ROLLBACK TO VERIFIED</text>
+  <rect x="396" y="104" width="90" height="2.5" rx="1.25" fill="#0052FF"/>
+  <rect x="488" y="104" width="28" height="2.5" rx="1.25" fill="#6344F5"/>
+  <text x="744" y="66" text-anchor="middle" font-family="Geist,'SF Pro Display','SF Pro Text',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Inter,'Segoe UI',Arial,sans-serif" font-size="38" font-weight="600" fill="#0A0A0C" letter-spacing="-1.2">0</text>
+  <text x="744" y="90" text-anchor="middle" font-family="Geist,'SF Pro Display','SF Pro Text',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Inter,'Segoe UI',Arial,sans-serif" font-size="10.5" font-weight="600" fill="#6B707A" letter-spacing="1.2">VM SECRETS &amp; HEADERS</text>
+  <rect x="684" y="104" width="120" height="2.5" rx="1.25" fill="#E6E8EC"/>
+  <text x="1032" y="66" text-anchor="middle" font-family="Geist,'SF Pro Display','SF Pro Text',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Inter,'Segoe UI',Arial,sans-serif" font-size="38" font-weight="600" fill="#0A0A0C" letter-spacing="-1.2">17</text>
+  <text x="1032" y="90" text-anchor="middle" font-family="Geist,'SF Pro Display','SF Pro Text',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Inter,'Segoe UI',Arial,sans-serif" font-size="10.5" font-weight="600" fill="#6B707A" letter-spacing="1.2">SHA-256 EVENTS SEALED</text>
+  <rect x="972" y="104" width="120" height="2.5" rx="1.25" fill="#E6E8EC"/>
+  <rect x="972" y="104" width="28" height="2.5" rx="1.25" fill="#0052FF"><animate attributeName="x" values="972;1064;972" dur="4.2s" repeatCount="indefinite"/></rect>
+</svg>
