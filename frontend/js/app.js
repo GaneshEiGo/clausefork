@@ -37,10 +37,52 @@ function $(id) {
   return document.getElementById(id);
 }
 
+function formatDrawerLabel(key) {
+  return String(key).replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function formatDrawerValue(val) {
+  if (val === null || val === undefined || val === "") return "—";
+  if (typeof val === "boolean") return val ? "Yes" : "No";
+  if (Array.isArray(val)) return val.length ? `${val.length} item${val.length === 1 ? "" : "s"}` : "None";
+  if (typeof val === "object") return `${Object.keys(val).length} field${Object.keys(val).length === 1 ? "" : "s"}`;
+  return String(val);
+}
+
 function openDrawer(kicker, title, payloadObj) {
   $("drawer-kicker").textContent = kicker;
   $("drawer-title").textContent = title;
-  $("drawer-body").innerHTML = `<pre class="drawer-pre mono">${esc(JSON.stringify(payloadObj, null, 2))}</pre>`;
+  const entries =
+    payloadObj && typeof payloadObj === "object" && !Array.isArray(payloadObj)
+      ? Object.entries(payloadObj).filter(([, v]) => typeof v !== "object" || v === null || Array.isArray(v))
+      : [];
+  const summaryHtml = entries.length
+    ? `<div class="drawer-kv">${entries
+        .slice(0, 8)
+        .map(
+          ([k, v]) =>
+            `<div class="drawer-kv-row"><span class="drawer-kv-k">${esc(formatDrawerLabel(k))}</span><span class="drawer-kv-v mono">${esc(formatDrawerValue(v))}</span></div>`
+        )
+        .join("")}</div>`
+    : "";
+  const rawJson = JSON.stringify(payloadObj, null, 2);
+  $("drawer-body").innerHTML = `${summaryHtml}
+    <details class="drawer-raw"${entries.length ? "" : " open"}>
+      <summary class="drawer-raw-sum">Raw JSON</summary>
+      <div class="drawer-raw-actions">
+        <button type="button" class="btn btn-sm" id="drawer-copy-json">Copy JSON</button>
+      </div>
+      <pre class="drawer-pre mono">${esc(rawJson)}</pre>
+    </details>`;
+  const copyBtn = $("drawer-copy-json");
+  if (copyBtn) {
+    copyBtn.addEventListener("click", () => {
+      navigator.clipboard?.writeText(rawJson).then(() => {
+        copyBtn.textContent = "Copied";
+        setTimeout(() => { copyBtn.textContent = "Copy JSON"; }, 1400);
+      }).catch(() => {});
+    });
+  }
   $("inspector-drawer").classList.add("open");
   $("inspector-drawer").setAttribute("aria-hidden", "false");
 }

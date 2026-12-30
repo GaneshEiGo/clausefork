@@ -50,6 +50,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "connect-src 'self'; "
                 "frame-ancestors 'none';",
             )
+        if request.url.path == "/" or request.url.path.startswith(("/css/", "/js/")):
+            response.headers.setdefault("Cache-Control", "no-cache")
         return response
 
     app.state.settings = cfg

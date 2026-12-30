@@ -77,7 +77,7 @@
   position: fixed;
   top: 68px;
   right: 16px;
-  bottom: 84px;
+  bottom: 18px;
   width: min(440px, calc(100vw - 32px));
   z-index: 50;
   border-radius: var(--radius-lg);
@@ -101,4 +101,68 @@
   .glass-drawer {
     transition: none;
   }
+}
+
+.drawer-kv {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border-subtle, rgba(11, 11, 13, 0.08));
+  border-radius: 10px;
+  overflow: hidden;
+  margin-bottom: 12px;
+  background: #ffffff;
+}
+
+.drawer-kv-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--border-subtle, rgba(11, 11, 13, 0.08));
+  font-size: 0.82rem;
+}
+
+.drawer-kv-row:last-child {
+  border-bottom: 0;
+}
+
+.drawer-kv-k {
+  color: var(--ink-secondary, #5a5f69);
+  flex-shrink: 0;
+}
+
+.drawer-kv-v {
+  color: var(--ink-primary, #0b0b0d);
+  text-align: right;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.drawer-raw {
+  border: 1px solid var(--border-subtle, rgba(11, 11, 13, 0.08));
+  border-radius: 10px;
+  background: rgba(11, 11, 13, 0.025);
+  overflow: hidden;
+}
+
+.drawer-raw-sum {
+  cursor: pointer;
+  padding: 9px 12px;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--ink-secondary, #5a5f69);
+  user-select: none;
+}
+
+.drawer-raw-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0 12px 6px;
+}
+
+.drawer-raw .drawer-pre {
+  margin: 0;
+  border-top: 1px solid var(--border-subtle, rgba(11, 11, 13, 0.08));
+  border-radius: 0;
 }
