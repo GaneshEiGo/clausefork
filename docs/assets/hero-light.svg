@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 380" width="1200" height="380" role="img" aria-label="ClauseFork v2.0">
+  <defs>
+    <filter id="cardShadow" x="-8%" y="-12%" width="116%" height="132%">
+      <feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000000" flood-opacity="0.07"/>
+    </filter>
+    <linearGradient id="surface" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#F5F5F7"/>
+    </linearGradient>
+    <linearGradient id="glint" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#2B40FF" stop-opacity="0"/>
+      <stop offset="45%" stop-color="#2B40FF" stop-opacity="0.85"/>
+      <stop offset="65%" stop-color="#5E3CF6" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#5E3CF6" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="microRule" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#2B40FF"/>
+      <stop offset="100%" stop-color="#5E3CF6"/>
+    </linearGradient>
+    <clipPath id="clipCard">
+      <rect x="24" y="20" width="1152" height="332" rx="22"/>
+    </clipPath>
+  </defs>
+
+  <rect x="24" y="20" width="1152" height="332" rx="22" fill="url(#surface)" filter="url(#cardShadow)"/>
+
+  <g clip-path="url(#clipCard)">
+    <rect x="-240" y="20" width="220" height="1.5" fill="url(#glint)">
+      <animate attributeName="x" values="-240;1220" dur="8.5s" repeatCount="indefinite"/>
+    </rect>
+    <line x1="24" y1="21" x2="1176" y2="21" stroke="#FFFFFF" stroke-width="1"/>
+
+    <!-- Top meta bar (dot placed right of right-aligned text to guarantee zero font-width collision) -->
+    <text x="76" y="76" font-family="'SF Pro Display','SF Pro Text',-apple-system,BlinkMacSystemFont,'Helvetica Neue','Segoe UI Variable Display','Segoe UI',Arial,sans-serif" font-size="11.5" font-weight="600" fill="#6E6E73" letter-spacing="1.6">FLY.IO HACK-MAS 2026  &#183;  SPRITES</text>
+    <text x="1104" y="76" text-anchor="end" font-family="'SF Pro Display','SF Pro Text',-apple-system,BlinkMacSystemFont,'Helvetica Neue','Segoe UI Variable Display','Segoe UI',Arial,sans-serif" font-size="11.5" font-weight="600" fill="#0B0B0D" letter-spacing="1.1">COMPLETED  &#183;  0 FALLBACKS</text>
+    <circle cx="1120" cy="72" r="3.5" fill="#2B40FF">
+      <animate attributeName="opacity" values="1;0.45;1" dur="2.6s" repeatCount="indefinite"/>
+    </circle>
+    <circle cx="1120" cy="72" r="3.5" fill="none" stroke="#2B40FF" stroke-width="1.2">
+      <animate attributeName="r" values="3.5;10" dur="2.6s" repeatCount="indefinite"/>
+      <animate attributeName="opacity" values="0.5;0" dur="2.6s" repeatCount="indefinite"/>
+    </circle>
+
+    <!-- Display typography -->
+    <text x="76" y="182" font-family="'SF Pro Display','SF Pro Text',-apple-system,BlinkMacSystemFont,'Helvetica Neue','Segoe UI Variable Display','Segoe UI',Arial,sans-serif" font-size="72" font-weight="700" fill="#0B0B0D" letter-spacing="-2.4">ClauseFork <tspan font-weight="400" fill="#6E6E73">v2.0</tspan></text>
+    <rect x="76" y="206" width="56" height="2" rx="1" fill="url(#microRule)"/>
+    <text x="76" y="246" font-family="'SF Pro Display','SF Pro Text',-apple-system,BlinkMacSystemFont,'Helvetica Neue','Segoe UI Variable Display','Segoe UI',Arial,sans-serif" font-size="22" font-weight="400" fill="#3A3A3C" letter-spacing="-0.3">Zero-secret spec-to-code compliance auditor &amp; verified patch engine.</text>
+
+    <!-- Bottom metadata rule -->
+    <line x1="76" y1="286" x2="1124" y2="286" stroke="#E5E5EA" stroke-width="1"/>
+    <text x="76" y="318" font-family="'SF Pro Display','SF Pro Text',-apple-system,BlinkMacSystemFont,'Helvetica Neue','Segoe UI Variable Display','Segoe UI',Arial,sans-serif" font-size="12.5" font-weight="500" fill="#6E6E73">hackmas-agent  &#183;  Box  &#183;  Pinecone  &#183;  Gemini  &#183;  Deepgram  &#183;  GitHub</text>
+    <text x="1124" y="318" text-anchor="end" font-family="'SF Mono',ui-monospace,'Cascadia Mono',Menlo,Consolas,monospace" font-size="11.5" font-weight="500" fill="#6E6E73">cf_20261230_073101_35f1d3</text>
+  </g>
+
+  <rect x="24" y="20" width="1152" height="332" rx="22" fill="none" stroke="#E5E5EA" stroke-width="1"/>
+</svg>

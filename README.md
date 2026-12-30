@@ -156,12 +156,21 @@ uvicorn backend.main:app --host 0.0.0.0 --port 8080
 PYTHONPATH=. python3 scripts/export_static_replay.py
 ```
 
----
+<br/>
 
 <div align="center">
-
-**ClauseFork v2.0** · Built by **[@GaneshEiGo](https://github.com/GaneshEiGo)** for **[Fly.io Hack-mas 2026](https://fly.io/hackmas/)**
-
-<sub>Live: <a href="https://hackmas-agent-car6c.sprites.app">hackmas-agent-car6c.sprites.app</a> · Fallback Endpoint: <a href="https://http--hackmas-agent--default--ganesh-kaduri.sprites.app/health">http--hackmas-agent--default--ganesh-kaduri.sprites.app/health</a></sub>
-
+<sub>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/logos/python-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="./docs/assets/logos/python-light.svg" />
+    <img src="./docs/assets/logos/python-light.svg" height="12" alt="Python" />
+  </picture>
+  &nbsp;Python 3.14&nbsp;&nbsp;&middot;&nbsp;&nbsp;
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/logos/fastapi-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="./docs/assets/logos/fastapi-light.svg" />
+    <img src="./docs/assets/logos/fastapi-light.svg" height="12" alt="FastAPI" />
+  </picture>
+  &nbsp;FastAPI&nbsp;&nbsp;&middot;&nbsp;&nbsp;Built by <a href="https://github.com/GaneshEiGo">@GaneshEiGo</a> for <a href="https://fly.io/hackmas/">Fly.io Hack-mas 2026</a>
+</sub>
 </div>
