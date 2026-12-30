@@ -1,7 +1,7 @@
 # ClauseFork v2.0 — Quantitative Evaluation Report
 
-- **Generated (UTC):** `2026-12-30T05:33:58.156624+00:00`
-- **Evaluation Run ID:** `cf_20261230_053357_1763e8`
+- **Generated (UTC):** `2026-12-30T06:53:46.628493+00:00`
+- **Evaluation Run ID:** `cf_20261230_065307_6c1ea8`
 - **Evaluation Mode:** Deterministic Seed Benchmark + Adversarial Security Suite
 
 ## 1. Clause Drift Classification & Calibration

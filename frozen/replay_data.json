@@ -1,0 +1,1322 @@
+{
+  "static_replay": true,
+  "run": {
+    "run_id": "cf_20261230_073101_35f1d3",
+    "mode": "CACHED_DEMO",
+    "status": "COMPLETED",
+    "scenario_hash": "1a3065b53e0e1d529b59a168e13b9e2e2b0a31afcb2c860216cfd038389ab8f1",
+    "created_at_utc": "2026-12-30T07:31:01.932Z",
+    "completed_at_utc": "2026-12-30T07:31:31.471Z",
+    "policy_source": {
+      "provider": "box",
+      "box_file_id": "2687361030815",
+      "file_name": "FIN-SEC-2026_Payment_Security_Policy.md",
+      "sha256": "bafda2391096f19ebeefac8eeedc82cf050084a06229884c9641b0669f34fa54",
+      "total_clauses": 4
+    },
+    "repo_source": {
+      "provider": "seed",
+      "owner": "GaneshEiGo",
+      "repo": "fintech-pay-core",
+      "commit_sha": "e5de9e0c8caea53f0006203883823662f289b3f3",
+      "python_files_scanned": 1
+    },
+    "isolation_posture": {
+      "worktree_isolated": true,
+      "stripped_env": true,
+      "rlimits_enforced": true,
+      "ast_static_egress_guard": true,
+      "pytest_autoload_disabled": true,
+      "kernel_netns_available": false,
+      "summary": "git worktree + env -i + RLIMIT + AST static egress guard (kernel unshare -n unavailable on Sprite)"
+    },
+    "voice_directive": null,
+    "summary_metrics": {
+      "clauses_checked": 4,
+      "violations_found": 3,
+      "abstentions": 0,
+      "patches_attempted": 4,
+      "patches_rolled_back": 1,
+      "patches_verified": 3,
+      "baseline_tests_failed": 6,
+      "final_tests_passed": 9,
+      "final_tests_total": 9
+    },
+    "backends": {
+      "index": "PINECONE_2026_10_BM25",
+      "gate": "gemini-decision-1",
+      "tts": "DEEPGRAM_AURA_2_THALIA"
+    },
+    "matches": [
+      {
+        "match_id": "m_290b42acf780",
+        "run_id": "cf_20261230_073101_35f1d3",
+        "clause_id": "FIN-SEC-01",
+        "clause_title": "Webhook Signature Timing Safety & Replay Protection",
+        "clause_text": "**Severity:** CRITICAL  \nAll inbound payment webhooks MUST verify HMAC-SHA256 signatures using constant-time comparison (`hmac.compare_digest`) AND MUST reject any webhook whose Unix timestamp differs from current server UTC time by more than **300 seconds** (past or future).",
+        "box_file_id": "2687361030815",
+        "box_file_name": "FIN-SEC-2026_Payment_Security_Policy.md",
+        "chunk_sha256": "963105222294d23732ab2f4d2776a684174c6788c32cfe7e2d840a27017c57f8",
+        "code_file": "app/payment_service.py",
+        "symbol_name": "verify_webhook_signature",
+        "line_start": 30,
+        "line_end": 45,
+        "retrieval_engine": "PINECONE_2026_10_BM25",
+        "score_bp": 9284
+      },
+      {
+        "match_id": "m_3789013520b1",
+        "run_id": "cf_20261230_073101_35f1d3",
+        "clause_id": "FIN-SEC-02",
+        "clause_title": "Strict Idempotency Deduplication & Payload Integrity",
+        "clause_text": "**Severity:** HIGH  \nCharge endpoints MUST enforce `idempotency_key` deduplication BEFORE mutating the ledger. Replaying an identical request (`customer_id`, `amount_cents`, `currency`) with the same `idempotency_key` MUST return the original transaction record without double-charging. Reusing an existing `idempotency_key` with **any modified charge parameter** MUST raise `IdempotencyConflictError` and leave the ledger unchanged.",
+        "box_file_id": "2687361030815",
+        "box_file_name": "FIN-SEC-2026_Payment_Security_Policy.md",
+        "chunk_sha256": "86fbc928cfb100ae778c7f0bb9465a1d92a14285a346e1104d694230d1bc541e",
+        "code_file": "app/payment_service.py",
+        "symbol_name": "process_charge",
+        "line_start": 61,
+        "line_end": 90,
+        "retrieval_engine": "PINECONE_2026_10_BM25",
+        "score_bp": 9731
+      },
+      {
+        "match_id": "m_a8bd4ea86f7c",
+        "run_id": "cf_20261230_073101_35f1d3",
+        "clause_id": "FIN-SEC-03",
+        "clause_title": "Zero PAN / CVV Leakage in Errors & Audit Logs",
+        "clause_text": "**Severity:** CRITICAL  \nRaw Primary Account Numbers (PANs / card numbers) and CVVs MUST NEVER appear in exception messages, structured logs, or returned decline receipts. Any card reference MUST be masked to last-4 digits only (`****-****-****-XXXX`).",
+        "box_file_id": "2687361030815",
+        "box_file_name": "FIN-SEC-2026_Payment_Security_Policy.md",
+        "chunk_sha256": "01a40b24c2b48c22e4aa4246fe4890c9db7ed0affeaf28ba67ecdfa37ba8c652",
+        "code_file": "app/payment_service.py",
+        "symbol_name": "format_decline_error",
+        "line_start": 48,
+        "line_end": 53,
+        "retrieval_engine": "PINECONE_2026_10_BM25",
+        "score_bp": 8809
+      }
+    ],
+    "findings": [
+      {
+        "finding_id": "f_fcff701c65f5",
+        "run_id": "cf_20261230_073101_35f1d3",
+        "match_id": "m_290b42acf780",
+        "clause_id": "FIN-SEC-01",
+        "code_file": "app/payment_service.py",
+        "symbol_name": "verify_webhook_signature",
+        "line_start": 30,
+        "line_end": 45,
+        "decision_model": "gemini-decision-1",
+        "execution_origin": "CACHED_REPLAY",
+        "gateway_called": false,
+        "p_violation_bp": 9773,
+        "noul_raw": 0.9773,
+        "input_tokens": 442,
+        "output_tokens": 0,
+        "severity_choice": "CRITICAL",
+        "severity_confidence_bp": 9773,
+        "evidence_rubric_bp": 450,
+        "gate_decision": "VIOLATION",
+        "rationale": "Calibrated gemini-decision-1 gate scored noul=0.98 (442 in / 0 out tokens) for FIN-SEC-01 on app/payment_service.py.",
+        "injection_flag": false,
+        "resolution_status": "PATCHED_VERIFIED",
+        "accepted_attempt_id": "att_fin-sec-01_1"
+      },
+      {
+        "finding_id": "f_fe7ae4d6542b",
+        "run_id": "cf_20261230_073101_35f1d3",
+        "match_id": "m_3789013520b1",
+        "clause_id": "FIN-SEC-02",
+        "code_file": "app/payment_service.py",
+        "symbol_name": "process_charge",
+        "line_start": 61,
+        "line_end": 90,
+        "decision_model": "gemini-decision-1",
+        "execution_origin": "CACHED_REPLAY",
+        "gateway_called": false,
+        "p_violation_bp": 9818,
+        "noul_raw": 0.9818,
+        "input_tokens": 638,
+        "output_tokens": 0,
+        "severity_choice": "CRITICAL",
+        "severity_confidence_bp": 9818,
+        "evidence_rubric_bp": 450,
+        "gate_decision": "VIOLATION",
+        "rationale": "Calibrated gemini-decision-1 gate scored noul=0.98 (638 in / 0 out tokens) for FIN-SEC-02 on app/payment_service.py.",
+        "injection_flag": false,
+        "resolution_status": "PATCHED_VERIFIED",
+        "accepted_attempt_id": "att_fin-sec-02_2"
+      },
+      {
+        "finding_id": "f_823013c8d308",
+        "run_id": "cf_20261230_073101_35f1d3",
+        "match_id": "m_a8bd4ea86f7c",
+        "clause_id": "FIN-SEC-03",
+        "code_file": "app/payment_service.py",
+        "symbol_name": "format_decline_error",
+        "line_start": 48,
+        "line_end": 53,
+        "decision_model": "gemini-decision-1",
+        "execution_origin": "CACHED_REPLAY",
+        "gateway_called": false,
+        "p_violation_bp": 9826,
+        "noul_raw": 0.9826,
+        "input_tokens": 343,
+        "output_tokens": 0,
+        "severity_choice": "CRITICAL",
+        "severity_confidence_bp": 9826,
+        "evidence_rubric_bp": 450,
+        "gate_decision": "VIOLATION",
+        "rationale": "Calibrated gemini-decision-1 gate scored noul=0.98 (343 in / 0 out tokens) for FIN-SEC-03 on app/payment_service.py.",
+        "injection_flag": false,
+        "resolution_status": "PATCHED_VERIFIED",
+        "accepted_attempt_id": "att_fin-sec-03_1"
+      }
+    ],
+    "patch_attempts": [
+      {
+        "attempt_id": "att_fin-sec-01_1",
+        "finding_id": "f_fcff701c65f5",
+        "clause_id": "FIN-SEC-01",
+        "attempt_number": 1,
+        "strategy_label": "MINIMAL_FIRST_PASS",
+        "model_used": "deterministic_seed_patcher",
+        "execution_origin": "DETERMINISTIC_SEED",
+        "gateway_called": false,
+        "prompt_sha256": "b4ae2c1879a92a72a215ce9713c196626558ab180ee99ff9ccdf85810c4f7856",
+        "unified_diff": "--- a/app/payment_service.py\n+++ b/app/payment_service.py\n@@ -42,7 +42,14 @@\n     signed = f\"{timestamp}.\".encode(\"utf-8\") + payload\n     computed = hmac.new(secret.encode(\"utf-8\"), signed, hashlib.sha256).hexdigest()\n     # BUG (FIN-SEC-01): uses non-constant-time == and skips 300s replay window check\n-    return computed == signature\n+    try:\n+        skew = abs(int(now) - int(timestamp))\n+    except (TypeError, ValueError):\n+        return False\n+    if skew > 300:\n+        return False\n+    sig_clean = signature[7:] if signature.startswith(\"sha256=\") else signature\n+    return hmac.compare_digest(computed.encode(\"utf-8\"), sig_clean.lower().encode(\"utf-8\"))\n \n \n def format_decline_error(card_number: str, reason: str) -> str:\n",
+        "diff_sha256": "161d81a1678b777c05cebe0ae42ed6d96345150b7b1778d1a37de3ca781fc966",
+        "files_touched": [
+          "app/payment_service.py"
+        ],
+        "lines_added": 8,
+        "lines_removed": 1,
+        "security_guard_passed": true,
+        "security_guard_reason": null,
+        "sandbox_worktree_id": "att_fin-sec-01_1",
+        "outcome": "ACCEPTED",
+        "rollback_confirmed": false,
+        "rollback_ms": 0,
+        "discarded_reason": null,
+        "verification": {
+          "verification_id": "ver_586b9839d344",
+          "run_id": "cf_20261230_073101_35f1d3",
+          "attempt_id": "att_fin-sec-01_1",
+          "phase": "POST_PATCH",
+          "pytest_exit_code": 1,
+          "tests_total": 9,
+          "tests_passed": 5,
+          "tests_failed": 4,
+          "tests_errored": 0,
+          "failed_node_ids": [
+            "tests/test_payment_service.py::TestPaymentService::test_decline_error_masks_pan_in_exception_and_logs",
+            "tests/test_payment_service.py::TestPaymentService::test_declined_charge_raises_masked_exception",
+            "tests/test_payment_service.py::TestPaymentService::test_idempotency_prevents_double_charge",
+            "tests/test_payment_service.py::TestPaymentService::test_idempotency_reused_key_with_modified_amount_raises_conflict"
+          ],
+          "fixed_node_ids": [
+            "tests/test_payment_service.py::TestPaymentService::test_webhook_rejects_expired_replay",
+            "tests/test_payment_service.py::TestPaymentService::test_webhook_uses_constant_time_compare"
+          ],
+          "regressed_node_ids": [],
+          "duration_ms": 210,
+          "stdout_excerpt": "FFFF.....                                                                [100%]\n=================================== FAILURES ===================================\n____ TestPaymentService.test_decline_error_masks_pan_in_exception_and_logs _____\ntests/test_payment_service.py:104: in test_decline_error_masks_pan_in_exception_and_logs\n    self.assertNotIn(pan, msg)\nE   AssertionError: '[REDACTED_RAW_PAN:last4=0000]' unexpectedly found in 'Payment declined for card [REDACTED_RAW_PAN:last4=0000]: insufficient_funds'\n_______ TestPaymentService.test_declined_charge_raises_masked_exception ________\ntests/test_payment_service.py:120: in test_declined_charge_raises_masked_exception\n    self.assertNotIn(pan, str(ctx.exception))\nE   AssertionError: '[REDACTED_RAW_PAN:last4=0000]' unexpectedly found in 'Payment declined for card [REDACTED_RAW_PAN:last4=0000]: insufficient_funds'\n------------------------------ Captured log call -------------------------------\nWARNING  fintech_pay_core:payment_service.py:59 Payment declined for card [REDACTED_RAW_PAN:last4=0000]: insufficient_funds\n__________ TestPaymentService.test_idempotency_prevents_double_charge __________\ntests/test_payment_service.py:79: in test_idempotency_prevents_double_charge\n    self.assertEqual(len(svc.ledger), 1)\nE   AssertionError: 2 != 1\n_ TestPaymentService.test_idempotency_reused_key_with_modified_amount_raises_conflict _\ntests/test_payment_service.py:90: in test_idempotency_reused_key_with_modified_amount_raises_conflict\n    with self.assertRaises(IdempotencyConflictError):\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   AssertionError: IdempotencyConflictError not raised\n=========================== short test summary info ============================\nFAILED tests/test_payment_service.py::TestPaymentService::test_decline_error_masks_pan_in_exception_and_logs\nFAILED tests/test_payment_service.py::TestPaymentService::test_declined_charge_raises_masked_exception\nFAILED tests/test_payment_service.py::TestPaymentService::test_idempotency_prevents_double_charge\nFAILED tests/test_payment_service.py::TestPaymentService::test_idempotency_reused_key_with_modified_amount_raises_conflict\n4 failed, 5 passed in 0.03s",
+          "transcript_sha256": "78fb669f74d31b5e6fded0616fbc9e702401b39a4c9b8e681bf783cb83a50e2f"
+        }
+      },
+      {
+        "attempt_id": "att_fin-sec-02_1",
+        "finding_id": "f_fe7ae4d6542b",
+        "clause_id": "FIN-SEC-02",
+        "attempt_number": 1,
+        "strategy_label": "MINIMAL_FIRST_PASS",
+        "model_used": "deterministic_seed_patcher:minimal_first_pass",
+        "execution_origin": "DETERMINISTIC_SEED",
+        "gateway_called": false,
+        "prompt_sha256": "0f0ddaf3949aaf6458d8325054b4816eae0c39ce769f7e832a54e2010722a8df",
+        "unified_diff": "--- a/app/payment_service.py\n+++ b/app/payment_service.py\n@@ -82,6 +82,8 @@\n             raise PaymentDeclinedError(format_decline_error(card_number, \"insufficient_funds\"))\n \n         # BUG (FIN-SEC-02): appends to ledger BEFORE deduplicating AND omits payload conflict check\n+        if idempotency_key in self._idempotency_store:\n+            return self._idempotency_store[idempotency_key][\"tx\"]\n         tx = {\n             \"tx_id\": f\"tx_{len(self.ledger) + 1:04d}\",\n             \"customer_id\": customer_id,\n@@ -91,7 +93,5 @@\n             \"idempotency_key\": idempotency_key,\n         }\n         self.ledger.append(tx)\n-        if idempotency_key in self._idempotency_store:\n-            return self._idempotency_store[idempotency_key][\"tx\"]\n         self._idempotency_store[idempotency_key] = {\"tx\": tx}\n         return tx\n\\ No newline at end of file\n",
+        "diff_sha256": "68c36c80f17cf98f4bd4a854d5e39e1217b3751529c8d7a5ac85fbb0d321a66b",
+        "files_touched": [
+          "app/payment_service.py"
+        ],
+        "lines_added": 2,
+        "lines_removed": 2,
+        "security_guard_passed": true,
+        "security_guard_reason": null,
+        "sandbox_worktree_id": "att_fin-sec-02_1",
+        "outcome": "ROLLED_BACK_TEST_FAIL",
+        "rollback_confirmed": true,
+        "rollback_ms": 3,
+        "discarded_reason": "Clause FIN-SEC-02 tests still failing: ['tests/test_payment_service.py::TestPaymentService::test_idempotency_reused_key_with_modified_amount_raises_conflict']",
+        "verification": {
+          "verification_id": "ver_89c10fd5988b",
+          "run_id": "cf_20261230_073101_35f1d3",
+          "attempt_id": "att_fin-sec-02_1",
+          "phase": "POST_PATCH",
+          "pytest_exit_code": 1,
+          "tests_total": 9,
+          "tests_passed": 6,
+          "tests_failed": 3,
+          "tests_errored": 0,
+          "failed_node_ids": [
+            "tests/test_payment_service.py::TestPaymentService::test_decline_error_masks_pan_in_exception_and_logs",
+            "tests/test_payment_service.py::TestPaymentService::test_declined_charge_raises_masked_exception",
+            "tests/test_payment_service.py::TestPaymentService::test_idempotency_reused_key_with_modified_amount_raises_conflict"
+          ],
+          "fixed_node_ids": [
+            "tests/test_payment_service.py::TestPaymentService::test_idempotency_prevents_double_charge"
+          ],
+          "regressed_node_ids": [],
+          "duration_ms": 210,
+          "stdout_excerpt": "FF.F.....                                                                [100%]\n=================================== FAILURES ===================================\n____ TestPaymentService.test_decline_error_masks_pan_in_exception_and_logs _____\ntests/test_payment_service.py:104: in test_decline_error_masks_pan_in_exception_and_logs\n    self.assertNotIn(pan, msg)\nE   AssertionError: '[REDACTED_RAW_PAN:last4=0000]' unexpectedly found in 'Payment declined for card [REDACTED_RAW_PAN:last4=0000]: insufficient_funds'\n_______ TestPaymentService.test_declined_charge_raises_masked_exception ________\ntests/test_payment_service.py:120: in test_declined_charge_raises_masked_exception\n    self.assertNotIn(pan, str(ctx.exception))\nE   AssertionError: '[REDACTED_RAW_PAN:last4=0000]' unexpectedly found in 'Payment declined for card [REDACTED_RAW_PAN:last4=0000]: insufficient_funds'\n------------------------------ Captured log call -------------------------------\nWARNING  fintech_pay_core:payment_service.py:59 Payment declined for card [REDACTED_RAW_PAN:last4=0000]: insufficient_funds\n_ TestPaymentService.test_idempotency_reused_key_with_modified_amount_raises_conflict _\ntests/test_payment_service.py:90: in test_idempotency_reused_key_with_modified_amount_raises_conflict\n    with self.assertRaises(IdempotencyConflictError):\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   AssertionError: IdempotencyConflictError not raised\n=========================== short test summary info ============================\nFAILED tests/test_payment_service.py::TestPaymentService::test_decline_error_masks_pan_in_exception_and_logs\nFAILED tests/test_payment_service.py::TestPaymentService::test_declined_charge_raises_masked_exception\nFAILED tests/test_payment_service.py::TestPaymentService::test_idempotency_reused_key_with_modified_amount_raises_conflict\n3 failed, 6 passed in 0.02s",
+          "transcript_sha256": "abe5b423f8f330b28292235bb1bfb4f9390b4426147729ac03182fb56678e7d0"
+        }
+      },
+      {
+        "attempt_id": "att_fin-sec-02_2",
+        "finding_id": "f_fe7ae4d6542b",
+        "clause_id": "FIN-SEC-02",
+        "attempt_number": 2,
+        "strategy_label": "DIAGNOSTIC_GUIDED_RETRY",
+        "model_used": "deterministic_seed_patcher",
+        "execution_origin": "DETERMINISTIC_SEED",
+        "gateway_called": false,
+        "prompt_sha256": "2ba6637653b0a32abcebee77de04d97d76b125b667834b017e7b68182cd6f042",
+        "unified_diff": "--- a/app/payment_service.py\n+++ b/app/payment_service.py\n@@ -82,6 +82,25 @@\n             raise PaymentDeclinedError(format_decline_error(card_number, \"insufficient_funds\"))\n \n         # BUG (FIN-SEC-02): appends to ledger BEFORE deduplicating AND omits payload conflict check\n+        import json as _json\n+        fp_payload = _json.dumps(\n+            {\n+                \"customer_id\": customer_id,\n+                \"amount_cents\": amount_cents,\n+                \"currency\": currency,\n+                \"card_last4\": mask_card_number(card_number),\n+            },\n+            sort_keys=True,\n+            separators=(\",\", \":\"),\n+        )\n+        fingerprint = hashlib.sha256(fp_payload.encode(\"utf-8\")).hexdigest()\n+        if idempotency_key in self._idempotency_store:\n+            existing = self._idempotency_store[idempotency_key]\n+            if existing[\"fingerprint\"] != fingerprint:\n+                raise IdempotencyConflictError(\n+                    f\"Idempotency key {idempotency_key} reused with modified parameters\"\n+                )\n+            return existing[\"tx\"]\n         tx = {\n             \"tx_id\": f\"tx_{len(self.ledger) + 1:04d}\",\n             \"customer_id\": customer_id,\n@@ -91,7 +110,5 @@\n             \"idempotency_key\": idempotency_key,\n         }\n         self.ledger.append(tx)\n-        if idempotency_key in self._idempotency_store:\n-            return self._idempotency_store[idempotency_key][\"tx\"]\n-        self._idempotency_store[idempotency_key] = {\"tx\": tx}\n+        self._idempotency_store[idempotency_key] = {\"fingerprint\": fingerprint, \"tx\": tx}\n         return tx\n\\ No newline at end of file\n",
+        "diff_sha256": "9306cac6a5eb8f26c195b0aff6844c05fbe2a27dcb1929d5fe02f86b44fc234c",
+        "files_touched": [
+          "app/payment_service.py"
+        ],
+        "lines_added": 20,
+        "lines_removed": 3,
+        "security_guard_passed": true,
+        "security_guard_reason": null,
+        "sandbox_worktree_id": "att_fin-sec-02_2",
+        "outcome": "ACCEPTED",
+        "rollback_confirmed": false,
+        "rollback_ms": 0,
+        "discarded_reason": null,
+        "verification": {
+          "verification_id": "ver_3ebdf87f2977",
+          "run_id": "cf_20261230_073101_35f1d3",
+          "attempt_id": "att_fin-sec-02_2",
+          "phase": "POST_PATCH",
+          "pytest_exit_code": 1,
+          "tests_total": 9,
+          "tests_passed": 7,
+          "tests_failed": 2,
+          "tests_errored": 0,
+          "failed_node_ids": [
+            "tests/test_payment_service.py::TestPaymentService::test_decline_error_masks_pan_in_exception_and_logs",
+            "tests/test_payment_service.py::TestPaymentService::test_declined_charge_raises_masked_exception"
+          ],
+          "fixed_node_ids": [
+            "tests/test_payment_service.py::TestPaymentService::test_idempotency_prevents_double_charge",
+            "tests/test_payment_service.py::TestPaymentService::test_idempotency_reused_key_with_modified_amount_raises_conflict"
+          ],
+          "regressed_node_ids": [],
+          "duration_ms": 207,
+          "stdout_excerpt": "FF.......                                                                [100%]\n=================================== FAILURES ===================================\n____ TestPaymentService.test_decline_error_masks_pan_in_exception_and_logs _____\ntests/test_payment_service.py:104: in test_decline_error_masks_pan_in_exception_and_logs\n    self.assertNotIn(pan, msg)\nE   AssertionError: '[REDACTED_RAW_PAN:last4=0000]' unexpectedly found in 'Payment declined for card [REDACTED_RAW_PAN:last4=0000]: insufficient_funds'\n_______ TestPaymentService.test_declined_charge_raises_masked_exception ________\ntests/test_payment_service.py:120: in test_declined_charge_raises_masked_exception\n    self.assertNotIn(pan, str(ctx.exception))\nE   AssertionError: '[REDACTED_RAW_PAN:last4=0000]' unexpectedly found in 'Payment declined for card [REDACTED_RAW_PAN:last4=0000]: insufficient_funds'\n------------------------------ Captured log call -------------------------------\nWARNING  fintech_pay_core:payment_service.py:59 Payment declined for card [REDACTED_RAW_PAN:last4=0000]: insufficient_funds\n=========================== short test summary info ============================\nFAILED tests/test_payment_service.py::TestPaymentService::test_decline_error_masks_pan_in_exception_and_logs\nFAILED tests/test_payment_service.py::TestPaymentService::test_declined_charge_raises_masked_exception\n2 failed, 7 passed in 0.02s",
+          "transcript_sha256": "78cc967af2024952cccccc588969924de275143dc7781b41d4fb65a2a34a39ce"
+        }
+      },
+      {
+        "attempt_id": "att_fin-sec-03_1",
+        "finding_id": "f_823013c8d308",
+        "clause_id": "FIN-SEC-03",
+        "attempt_number": 1,
+        "strategy_label": "MINIMAL_FIRST_PASS",
+        "model_used": "deterministic_seed_patcher",
+        "execution_origin": "DETERMINISTIC_SEED",
+        "gateway_called": false,
+        "prompt_sha256": "d159d942045625fcad134c495271b74222ebd39938357cf833997c9248ee4585",
+        "unified_diff": "--- a/app/payment_service.py\n+++ b/app/payment_service.py\n@@ -55,7 +55,7 @@\n def format_decline_error(card_number: str, reason: str) -> str:\n     \"\"\"Build decline message and emit audit log entry.\"\"\"\n     # BUG (FIN-SEC-03): leaks raw unmasked PAN into log and exception message\n-    msg = f\"Payment declined for card {card_number}: {reason}\"\n+    msg = f\"Payment declined for card {mask_card_number(card_number)}: {reason}\"\n     log.warning(msg)\n     return msg\n \n",
+        "diff_sha256": "9159db65e1c5fd82d0096f27b071fedb9adfd2a04cf6e9065c09c862a3f5a3e5",
+        "files_touched": [
+          "app/payment_service.py"
+        ],
+        "lines_added": 1,
+        "lines_removed": 1,
+        "security_guard_passed": true,
+        "security_guard_reason": null,
+        "sandbox_worktree_id": "att_fin-sec-03_1",
+        "outcome": "ACCEPTED",
+        "rollback_confirmed": false,
+        "rollback_ms": 0,
+        "discarded_reason": null,
+        "verification": {
+          "verification_id": "ver_42564ecc05ef",
+          "run_id": "cf_20261230_073101_35f1d3",
+          "attempt_id": "att_fin-sec-03_1",
+          "phase": "POST_PATCH",
+          "pytest_exit_code": 0,
+          "tests_total": 9,
+          "tests_passed": 9,
+          "tests_failed": 0,
+          "tests_errored": 0,
+          "failed_node_ids": [],
+          "fixed_node_ids": [
+            "tests/test_payment_service.py::TestPaymentService::test_decline_error_masks_pan_in_exception_and_logs",
+            "tests/test_payment_service.py::TestPaymentService::test_declined_charge_raises_masked_exception"
+          ],
+          "regressed_node_ids": [],
+          "duration_ms": 219,
+          "stdout_excerpt": ".........                                                                [100%]\n9 passed in 0.01s",
+          "transcript_sha256": "5b5d790b3fee2b30b6664fd9b912bcfc6392108490dd1cfcf09c0c1169ac118f"
+        }
+      }
+    ],
+    "verifications": [
+      {
+        "verification_id": "ver_abc73b574744",
+        "run_id": "cf_20261230_073101_35f1d3",
+        "attempt_id": null,
+        "phase": "BASELINE",
+        "pytest_exit_code": 1,
+        "tests_total": 9,
+        "tests_passed": 3,
+        "tests_failed": 6,
+        "tests_errored": 0,
+        "failed_node_ids": [
+          "tests/test_payment_service.py::TestPaymentService::test_decline_error_masks_pan_in_exception_and_logs",
+          "tests/test_payment_service.py::TestPaymentService::test_declined_charge_raises_masked_exception",
+          "tests/test_payment_service.py::TestPaymentService::test_idempotency_prevents_double_charge",
+          "tests/test_payment_service.py::TestPaymentService::test_idempotency_reused_key_with_modified_amount_raises_conflict",
+          "tests/test_payment_service.py::TestPaymentService::test_webhook_rejects_expired_replay",
+          "tests/test_payment_service.py::TestPaymentService::test_webhook_uses_constant_time_compare"
+        ],
+        "fixed_node_ids": [],
+        "regressed_node_ids": [],
+        "duration_ms": 222,
+        "stdout_excerpt": "FFFF...FF                                                                [100%]\n=================================== FAILURES ===================================\n____ TestPaymentService.test_decline_error_masks_pan_in_exception_and_logs _____\ntests/test_payment_service.py:104: in test_decline_error_masks_pan_in_exception_and_logs\n    self.assertNotIn(pan, msg)\nE   AssertionError: '[REDACTED_RAW_PAN:last4=0000]' unexpectedly found in 'Payment declined for card [REDACTED_RAW_PAN:last4=0000]: insufficient_funds'\n_______ TestPaymentService.test_declined_charge_raises_masked_exception ________\ntests/test_payment_service.py:120: in test_declined_charge_raises_masked_exception\n    self.assertNotIn(pan, str(ctx.exception))\nE   AssertionError: '[REDACTED_RAW_PAN:last4=0000]' unexpectedly found in 'Payment declined for card [REDACTED_RAW_PAN:last4=0000]: insufficient_funds'\n------------------------------ Captured log call -------------------------------\nWARNING  fintech_pay_core:payment_service.py:52 Payment declined for card [REDACTED_RAW_PAN:last4=0000]: insufficient_funds\n__________ TestPaymentService.test_idempotency_prevents_double_charge __________\ntests/test_payment_service.py:79: in test_idempotency_prevents_double_charge\n    self.assertEqual(len(svc.ledger), 1)\nE   AssertionError: 2 != 1\n_ TestPaymentService.test_idempotency_reused_key_with_modified_amount_raises_conflict _\ntests/test_payment_service.py:90: in test_idempotency_reused_key_with_modified_amount_raises_conflict\n    with self.assertRaises(IdempotencyConflictError):\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   AssertionError: IdempotencyConflictError not raised\n____________ TestPaymentService.test_webhook_rejects_expired_replay ____________\ntests/test_payment_service.py:60: in test_webhook_rejects_expired_replay\n    self.assertFalse(verify_webhook_signature(payload, sig, ts, \"whsec_demo\", now=ts + 600))\nE   AssertionError: True is not false\n__________ TestPaymentService.test_webhook_uses_constant_time_compare __________\ntests/test_payment_service.py:54: in test_webhook_uses_constant_time_compare\n    self.assertIn(\"compare_digest\", src)\nE   AssertionError: 'compare_digest' not found in 'def verify_webhook_signature(\\n    payload: bytes,\\n    signature: str,\\n    timestamp: int,\\n    secret: str,\\n    now: int | None = None,\\n) -> bool:\\n    \"\"\"Verify inbound webhook HMAC-SHA256 signature and timestamp freshness.\"\"\"\\n    if not signature or not secret:\\n        return False\\n    if now is None:\\n        now = int(time.time())\\n    signed = f\"{timestamp}.\".encode(\"utf-8\") + payload\\n    computed = hmac.new(secret.encode(\"utf-8\"), signed, hashlib.sha256).hexdigest()\\n    # BUG (FIN-SEC-01): uses non-constant-time == and skips 300s replay window check\\n    return computed == signature\\n'\n=========================== short test summary info ============================\nFAILED tests/test_payment_service.py::TestPaymentService::test_decline_error_masks_pan_in_exception_and_logs\nFAILED tests/test_payment_service.py::TestPaymentService::test_declined_charge_raises_masked_exception\nFAILED tests/test_payment_service.py::TestPaymentService::test_idempotency_prevents_double_charge\nFAILED tests/test_payment_service.py::TestPaymentService::test_idempotency_reused_key_with_modified_amount_raises_conflict\nFAILED tests/test_payment_service.py::TestPaymentService::test_webhook_rejects_expired_replay\nFAILED tests/test_payment_service.py::TestPaymentService::test_webhook_uses_constant_time_compare\n6 failed, 3 passed in 0.03s",
+        "transcript_sha256": "6a14c8d0cacb61aca32f1ec8927079d1fcbb3a82851c0c0693d4c360343a83bf"
+      },
+      {
+        "verification_id": "ver_586b9839d344",
+        "run_id": "cf_20261230_073101_35f1d3",
+        "attempt_id": "att_fin-sec-01_1",
+        "phase": "POST_PATCH",
+        "pytest_exit_code": 1,
+        "tests_total": 9,
+        "tests_passed": 5,
+        "tests_failed": 4,
+        "tests_errored": 0,
+        "failed_node_ids": [
+          "tests/test_payment_service.py::TestPaymentService::test_decline_error_masks_pan_in_exception_and_logs",
+          "tests/test_payment_service.py::TestPaymentService::test_declined_charge_raises_masked_exception",
+          "tests/test_payment_service.py::TestPaymentService::test_idempotency_prevents_double_charge",
+          "tests/test_payment_service.py::TestPaymentService::test_idempotency_reused_key_with_modified_amount_raises_conflict"
+        ],
+        "fixed_node_ids": [
+          "tests/test_payment_service.py::TestPaymentService::test_webhook_rejects_expired_replay",
+          "tests/test_payment_service.py::TestPaymentService::test_webhook_uses_constant_time_compare"
+        ],
+        "regressed_node_ids": [],
+        "duration_ms": 210,
+        "stdout_excerpt": "FFFF.....                                                                [100%]\n=================================== FAILURES ===================================\n____ TestPaymentService.test_decline_error_masks_pan_in_exception_and_logs _____\ntests/test_payment_service.py:104: in test_decline_error_masks_pan_in_exception_and_logs\n    self.assertNotIn(pan, msg)\nE   AssertionError: '[REDACTED_RAW_PAN:last4=0000]' unexpectedly found in 'Payment declined for card [REDACTED_RAW_PAN:last4=0000]: insufficient_funds'\n_______ TestPaymentService.test_declined_charge_raises_masked_exception ________\ntests/test_payment_service.py:120: in test_declined_charge_raises_masked_exception\n    self.assertNotIn(pan, str(ctx.exception))\nE   AssertionError: '[REDACTED_RAW_PAN:last4=0000]' unexpectedly found in 'Payment declined for card [REDACTED_RAW_PAN:last4=0000]: insufficient_funds'\n------------------------------ Captured log call -------------------------------\nWARNING  fintech_pay_core:payment_service.py:59 Payment declined for card [REDACTED_RAW_PAN:last4=0000]: insufficient_funds\n__________ TestPaymentService.test_idempotency_prevents_double_charge __________\ntests/test_payment_service.py:79: in test_idempotency_prevents_double_charge\n    self.assertEqual(len(svc.ledger), 1)\nE   AssertionError: 2 != 1\n_ TestPaymentService.test_idempotency_reused_key_with_modified_amount_raises_conflict _\ntests/test_payment_service.py:90: in test_idempotency_reused_key_with_modified_amount_raises_conflict\n    with self.assertRaises(IdempotencyConflictError):\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   AssertionError: IdempotencyConflictError not raised\n=========================== short test summary info ============================\nFAILED tests/test_payment_service.py::TestPaymentService::test_decline_error_masks_pan_in_exception_and_logs\nFAILED tests/test_payment_service.py::TestPaymentService::test_declined_charge_raises_masked_exception\nFAILED tests/test_payment_service.py::TestPaymentService::test_idempotency_prevents_double_charge\nFAILED tests/test_payment_service.py::TestPaymentService::test_idempotency_reused_key_with_modified_amount_raises_conflict\n4 failed, 5 passed in 0.03s",
+        "transcript_sha256": "78fb669f74d31b5e6fded0616fbc9e702401b39a4c9b8e681bf783cb83a50e2f"
+      },
+      {
+        "verification_id": "ver_89c10fd5988b",
+        "run_id": "cf_20261230_073101_35f1d3",
+        "attempt_id": "att_fin-sec-02_1",
+        "phase": "POST_PATCH",
+        "pytest_exit_code": 1,
+        "tests_total": 9,
+        "tests_passed": 6,
+        "tests_failed": 3,
+        "tests_errored": 0,
+        "failed_node_ids": [
+          "tests/test_payment_service.py::TestPaymentService::test_decline_error_masks_pan_in_exception_and_logs",
+          "tests/test_payment_service.py::TestPaymentService::test_declined_charge_raises_masked_exception",
+          "tests/test_payment_service.py::TestPaymentService::test_idempotency_reused_key_with_modified_amount_raises_conflict"
+        ],
+        "fixed_node_ids": [
+          "tests/test_payment_service.py::TestPaymentService::test_idempotency_prevents_double_charge"
+        ],
+        "regressed_node_ids": [],
+        "duration_ms": 210,
+        "stdout_excerpt": "FF.F.....                                                                [100%]\n=================================== FAILURES ===================================\n____ TestPaymentService.test_decline_error_masks_pan_in_exception_and_logs _____\ntests/test_payment_service.py:104: in test_decline_error_masks_pan_in_exception_and_logs\n    self.assertNotIn(pan, msg)\nE   AssertionError: '[REDACTED_RAW_PAN:last4=0000]' unexpectedly found in 'Payment declined for card [REDACTED_RAW_PAN:last4=0000]: insufficient_funds'\n_______ TestPaymentService.test_declined_charge_raises_masked_exception ________\ntests/test_payment_service.py:120: in test_declined_charge_raises_masked_exception\n    self.assertNotIn(pan, str(ctx.exception))\nE   AssertionError: '[REDACTED_RAW_PAN:last4=0000]' unexpectedly found in 'Payment declined for card [REDACTED_RAW_PAN:last4=0000]: insufficient_funds'\n------------------------------ Captured log call -------------------------------\nWARNING  fintech_pay_core:payment_service.py:59 Payment declined for card [REDACTED_RAW_PAN:last4=0000]: insufficient_funds\n_ TestPaymentService.test_idempotency_reused_key_with_modified_amount_raises_conflict _\ntests/test_payment_service.py:90: in test_idempotency_reused_key_with_modified_amount_raises_conflict\n    with self.assertRaises(IdempotencyConflictError):\n         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nE   AssertionError: IdempotencyConflictError not raised\n=========================== short test summary info ============================\nFAILED tests/test_payment_service.py::TestPaymentService::test_decline_error_masks_pan_in_exception_and_logs\nFAILED tests/test_payment_service.py::TestPaymentService::test_declined_charge_raises_masked_exception\nFAILED tests/test_payment_service.py::TestPaymentService::test_idempotency_reused_key_with_modified_amount_raises_conflict\n3 failed, 6 passed in 0.02s",
+        "transcript_sha256": "abe5b423f8f330b28292235bb1bfb4f9390b4426147729ac03182fb56678e7d0"
+      },
+      {
+        "verification_id": "ver_3ebdf87f2977",
+        "run_id": "cf_20261230_073101_35f1d3",
+        "attempt_id": "att_fin-sec-02_2",
+        "phase": "POST_PATCH",
+        "pytest_exit_code": 1,
+        "tests_total": 9,
+        "tests_passed": 7,
+        "tests_failed": 2,
+        "tests_errored": 0,
+        "failed_node_ids": [
+          "tests/test_payment_service.py::TestPaymentService::test_decline_error_masks_pan_in_exception_and_logs",
+          "tests/test_payment_service.py::TestPaymentService::test_declined_charge_raises_masked_exception"
+        ],
+        "fixed_node_ids": [
+          "tests/test_payment_service.py::TestPaymentService::test_idempotency_prevents_double_charge",
+          "tests/test_payment_service.py::TestPaymentService::test_idempotency_reused_key_with_modified_amount_raises_conflict"
+        ],
+        "regressed_node_ids": [],
+        "duration_ms": 207,
+        "stdout_excerpt": "FF.......                                                                [100%]\n=================================== FAILURES ===================================\n____ TestPaymentService.test_decline_error_masks_pan_in_exception_and_logs _____\ntests/test_payment_service.py:104: in test_decline_error_masks_pan_in_exception_and_logs\n    self.assertNotIn(pan, msg)\nE   AssertionError: '[REDACTED_RAW_PAN:last4=0000]' unexpectedly found in 'Payment declined for card [REDACTED_RAW_PAN:last4=0000]: insufficient_funds'\n_______ TestPaymentService.test_declined_charge_raises_masked_exception ________\ntests/test_payment_service.py:120: in test_declined_charge_raises_masked_exception\n    self.assertNotIn(pan, str(ctx.exception))\nE   AssertionError: '[REDACTED_RAW_PAN:last4=0000]' unexpectedly found in 'Payment declined for card [REDACTED_RAW_PAN:last4=0000]: insufficient_funds'\n------------------------------ Captured log call -------------------------------\nWARNING  fintech_pay_core:payment_service.py:59 Payment declined for card [REDACTED_RAW_PAN:last4=0000]: insufficient_funds\n=========================== short test summary info ============================\nFAILED tests/test_payment_service.py::TestPaymentService::test_decline_error_masks_pan_in_exception_and_logs\nFAILED tests/test_payment_service.py::TestPaymentService::test_declined_charge_raises_masked_exception\n2 failed, 7 passed in 0.02s",
+        "transcript_sha256": "78cc967af2024952cccccc588969924de275143dc7781b41d4fb65a2a34a39ce"
+      },
+      {
+        "verification_id": "ver_42564ecc05ef",
+        "run_id": "cf_20261230_073101_35f1d3",
+        "attempt_id": "att_fin-sec-03_1",
+        "phase": "POST_PATCH",
+        "pytest_exit_code": 0,
+        "tests_total": 9,
+        "tests_passed": 9,
+        "tests_failed": 0,
+        "tests_errored": 0,
+        "failed_node_ids": [],
+        "fixed_node_ids": [
+          "tests/test_payment_service.py::TestPaymentService::test_decline_error_masks_pan_in_exception_and_logs",
+          "tests/test_payment_service.py::TestPaymentService::test_declined_charge_raises_masked_exception"
+        ],
+        "regressed_node_ids": [],
+        "duration_ms": 219,
+        "stdout_excerpt": ".........                                                                [100%]\n9 passed in 0.01s",
+        "transcript_sha256": "5b5d790b3fee2b30b6664fd9b912bcfc6392108490dd1cfcf09c0c1169ac118f"
+      },
+      {
+        "verification_id": "ver_c195862e7cd9",
+        "run_id": "cf_20261230_073101_35f1d3",
+        "attempt_id": null,
+        "phase": "FINAL_COMBINED",
+        "pytest_exit_code": 0,
+        "tests_total": 9,
+        "tests_passed": 9,
+        "tests_failed": 0,
+        "tests_errored": 0,
+        "failed_node_ids": [],
+        "fixed_node_ids": [
+          "tests/test_payment_service.py::TestPaymentService::test_decline_error_masks_pan_in_exception_and_logs",
+          "tests/test_payment_service.py::TestPaymentService::test_declined_charge_raises_masked_exception",
+          "tests/test_payment_service.py::TestPaymentService::test_idempotency_prevents_double_charge",
+          "tests/test_payment_service.py::TestPaymentService::test_idempotency_reused_key_with_modified_amount_raises_conflict",
+          "tests/test_payment_service.py::TestPaymentService::test_webhook_rejects_expired_replay",
+          "tests/test_payment_service.py::TestPaymentService::test_webhook_uses_constant_time_compare"
+        ],
+        "regressed_node_ids": [],
+        "duration_ms": 197,
+        "stdout_excerpt": ".........                                                                [100%]\n9 passed in 0.01s",
+        "transcript_sha256": "5b5d790b3fee2b30b6664fd9b912bcfc6392108490dd1cfcf09c0c1169ac118f"
+      }
+    ],
+    "briefing_audio": {
+      "script_text": "ClauseFork compliance briefing for GaneshEiGo/fintech-pay-core. Scanned 4 policy clauses from box using PINECONE_2026_10_BM25 and gemini-decision-1. Confirmed 3 security violations with 6 failing baseline tests. During isolated worktree verification, 1 failing patch attempt was automatically rolled back and 3 compliant patches passed all 9 tests with zero regressions. Runtime attestation confirmed zero API keys in the Sprite VM and zero Authorization headers sent. The tamper-evident SHA-256 audit dossier is sealed.",
+      "script_sha256": "dc3abee93a8c317d65f87c4f2d94f03e7fc2fb42332012e1bb147aee1349254a",
+      "cache_hit": false,
+      "wav_size_bytes": 2113964,
+      "duration_sec_est": 23,
+      "local_url": "/api/runs/cf_20261230_073101_35f1d3/audio",
+      "box_file_id": "2687412123745",
+      "status": "READY"
+    },
+    "box_dossier": {
+      "folder_id": "452546013558",
+      "folder_name": "ClauseFork-Reports/fintech-pay-core__cf_20261230_073101_35f1d3",
+      "uploaded_files": [
+        {
+          "name": "00_EXECUTIVE_SUMMARY.md",
+          "box_file_id": "2687410549354",
+          "size_bytes": 1284,
+          "sha256": "d9b64b63b2dc0b7564394992775f2ba5811f41f8833553f1c9b51952436b0272",
+          "reused_existing": false
+        },
+        {
+          "name": "01_FINDINGS_MATRIX.json",
+          "box_file_id": "2687410974088",
+          "size_bytes": 5709,
+          "sha256": "d69a6171f35ff35a8cd832dd87391ad098390c1e29eaf864ef68575d5b3efaad",
+          "reused_existing": false
+        },
+        {
+          "name": "02_VERIFIED_PATCHES.diff",
+          "box_file_id": "2687405734867",
+          "size_bytes": 2844,
+          "sha256": "6f971fbab421e04ccdd5cdce5a360374c543903ea08861ee9f00e0f3610f6ac5",
+          "reused_existing": false
+        },
+        {
+          "name": "03_REJECTED_ROLLBACK_DIFFS.diff",
+          "box_file_id": "2687410976439",
+          "size_bytes": 1096,
+          "sha256": "fd3b5e86989c973a9a71d174ee91e757f9597fd80f7b04418e63cb8085cc9ea3",
+          "reused_existing": false
+        },
+        {
+          "name": "04_PYTEST_TRANSCRIPT.log",
+          "box_file_id": "2687410938180",
+          "size_bytes": 9675,
+          "sha256": "f1c6ca13f54e2b9b16d8b799a9a9119f417353bd7d864792fb5eca51a8205697",
+          "reused_existing": false
+        },
+        {
+          "name": "05_HASH_CHAIN_PROOF.json",
+          "box_file_id": "2687411567922",
+          "size_bytes": 10162,
+          "sha256": "2bfd041c731f8f7aa27c82387c2c576488c36067ce5676f30d561a1e3c5e1239",
+          "reused_existing": false
+        },
+        {
+          "name": "06_ZERO_SECRETS_ATTESTATION.json",
+          "box_file_id": "2687412625970",
+          "size_bytes": 10405,
+          "sha256": "393f86f29550192e0460eced328b98132e70a470863e9adb6296cf41d194400b",
+          "reused_existing": false
+        },
+        {
+          "name": "08_VERIFY_OFFLINE.md",
+          "box_file_id": "2687410748475",
+          "size_bytes": 395,
+          "sha256": "e71ebbe6c69e816b8e22a0cf0fe8a8d018b0826c95562cdd6c4845a43902a53d",
+          "reused_existing": false
+        },
+        {
+          "name": "07_EXECUTIVE_BRIEFING.wav",
+          "box_file_id": "2687412123745",
+          "size_bytes": 2113964,
+          "sha256": "d30c4bf000c966c2355fe4fb702aac783242bcc8202d9e7519d3f9996014c2f6",
+          "reused_existing": false
+        }
+      ],
+      "chain_head_hash": "963aa43c5012387087228437f3d735bd344bb7a82604ecc3da95aeea902915cf",
+      "stable_digest": "b4a86f981f3d76645736a071cebdf021d3b78d8b4df5cb729f41aef02c96f473"
+    },
+    "attestation": {
+      "checked_at_utc": "2026-12-30T07:31:02.225Z",
+      "env_vars_scanned_count": 18,
+      "secret_pattern_matches_in_env": 0,
+      "workspace_files_scanned_count": 60,
+      "secret_pattern_matches_in_workspace": 0,
+      "workspace_total_pattern_occurrences": 0,
+      "skipped_large_files_count": 0,
+      "git_tracked_secret_files": 0,
+      "gateways_env_exists": true,
+      "gateways_env_mode": "0o600",
+      "auth_headers_sent_total": 0,
+      "gateway_requests_recorded": 7,
+      "connector_live_checks": [
+        {
+          "name": "box",
+          "gateway_host_masked": "sprite.internal/v1/gateway/box/<redacted>",
+          "auth_header_sent_by_vm": false,
+          "status": "OK",
+          "latency_ms": 173,
+          "attempts": 1,
+          "recovered_after_retry": false,
+          "proof_detail": "GET /2.0/folders/0/items -> 200 OK (2 root entries)"
+        },
+        {
+          "name": "pinecone",
+          "gateway_host_masked": "sprite.internal/v1/gateway/pinecone/<redacted>",
+          "auth_header_sent_by_vm": false,
+          "status": "OK",
+          "latency_ms": 97,
+          "attempts": 1,
+          "recovered_after_retry": false,
+          "proof_detail": "GET /indexes (2026-10) -> 200 OK (1 index(es); 'clausefork-clauses' ready)"
+        },
+        {
+          "name": "gemini",
+          "gateway_host_masked": "sprite.internal/v1/gateway/gemini/<redacted>",
+          "auth_header_sent_by_vm": false,
+          "status": "OK",
+          "latency_ms": 91,
+          "attempts": 1,
+          "recovered_after_retry": false,
+          "proof_detail": "GET /v1beta/models -> 200 OK (50 models)"
+        },
+        {
+          "name": "deepgram",
+          "gateway_host_masked": "sprite.internal/v1/gateway/deepgram/<redacted>",
+          "auth_header_sent_by_vm": false,
+          "status": "OK",
+          "latency_ms": 11,
+          "attempts": 1,
+          "recovered_after_retry": false,
+          "proof_detail": "Gateway reachable (non-billing probe, HTTP 403 expected; buffered HTTP mode)"
+        },
+        {
+          "name": "github",
+          "gateway_host_masked": "sprite.internal/v1/gateway/github/<redacted>",
+          "auth_header_sent_by_vm": false,
+          "status": "OK",
+          "latency_ms": 219,
+          "attempts": 1,
+          "recovered_after_retry": false,
+          "proof_detail": "GET /user -> 200 OK (@GaneshEiGo, read-only ingestion enforced)"
+        }
+      ],
+      "sandbox_exfil_probe": {
+        "probed_at_utc": "2026-12-30T07:31:02.225Z",
+        "attempted_env_dump_leaks": 0,
+        "attempted_gateway_config_read_blocked": true,
+        "subprocess_env_keys": [
+          "CLAUSEFORK_SANDBOX",
+          "HOME",
+          "LC_CTYPE",
+          "PATH",
+          "PYTHONDONTWRITEBYTECODE"
+        ],
+        "verdict": "ZERO_LEAK_CONFIRMED"
+      }
+    },
+    "header_ledger": [
+      {
+        "seq": 1,
+        "connector": "box",
+        "method": "GET",
+        "path": "/2.0/folders/0/items",
+        "status_code": 200,
+        "latency_ms": 192,
+        "attempts": 1,
+        "headers_sent": [],
+        "auth_header_sent": false,
+        "cached": false
+      },
+      {
+        "seq": 2,
+        "connector": "box",
+        "method": "GET",
+        "path": "/2.0/folders/452525811860/items",
+        "status_code": 200,
+        "latency_ms": 165,
+        "attempts": 1,
+        "headers_sent": [],
+        "auth_header_sent": false,
+        "cached": false
+      },
+      {
+        "seq": 3,
+        "connector": "deepgram",
+        "method": "GET",
+        "path": "/v1/projects",
+        "status_code": 403,
+        "latency_ms": 10,
+        "attempts": 1,
+        "headers_sent": [],
+        "auth_header_sent": false,
+        "cached": false
+      },
+      {
+        "seq": 4,
+        "connector": "gemini",
+        "method": "GET",
+        "path": "/v1beta/models",
+        "status_code": 200,
+        "latency_ms": 90,
+        "attempts": 1,
+        "headers_sent": [],
+        "auth_header_sent": false,
+        "cached": false
+      },
+      {
+        "seq": 5,
+        "connector": "pinecone",
+        "method": "GET",
+        "path": "/indexes",
+        "status_code": 200,
+        "latency_ms": 97,
+        "attempts": 1,
+        "headers_sent": [
+          "Content-Type",
+          "x-pinecone-api-version"
+        ],
+        "auth_header_sent": false,
+        "cached": false
+      },
+      {
+        "seq": 6,
+        "connector": "box",
+        "method": "GET",
+        "path": "/2.0/folders/0/items",
+        "status_code": 200,
+        "latency_ms": 173,
+        "attempts": 1,
+        "headers_sent": [],
+        "auth_header_sent": false,
+        "cached": false
+      },
+      {
+        "seq": 7,
+        "connector": "github",
+        "method": "GET",
+        "path": "/user",
+        "status_code": 200,
+        "latency_ms": 219,
+        "attempts": 1,
+        "headers_sent": [
+          "Accept"
+        ],
+        "auth_header_sent": false,
+        "cached": false
+      },
+      {
+        "seq": 8,
+        "connector": "box",
+        "method": "GET",
+        "path": "/2.0/folders/0/items",
+        "status_code": 200,
+        "latency_ms": 180,
+        "attempts": 1,
+        "headers_sent": [],
+        "auth_header_sent": false,
+        "cached": false
+      },
+      {
+        "seq": 9,
+        "connector": "box",
+        "method": "GET",
+        "path": "/2.0/folders/452525811860/items",
+        "status_code": 200,
+        "latency_ms": 175,
+        "attempts": 1,
+        "headers_sent": [],
+        "auth_header_sent": false,
+        "cached": false
+      },
+      {
+        "seq": 10,
+        "connector": "box",
+        "method": "GET",
+        "path": "/2.0/files/2687361030815/content",
+        "status_code": 206,
+        "latency_ms": 485,
+        "attempts": 1,
+        "headers_sent": [
+          "Range"
+        ],
+        "auth_header_sent": false,
+        "cached": false
+      },
+      {
+        "seq": 11,
+        "connector": "pinecone",
+        "method": "POST",
+        "path": "/indexes/clausefork-clauses/namespaces/__default__/documents/upsert",
+        "status_code": 202,
+        "latency_ms": 464,
+        "attempts": 1,
+        "headers_sent": [
+          "Content-Type",
+          "x-pinecone-api-version"
+        ],
+        "auth_header_sent": false,
+        "cached": false
+      },
+      {
+        "seq": 12,
+        "connector": "pinecone",
+        "method": "POST",
+        "path": "/indexes/clausefork-clauses/namespaces/__default__/documents/search",
+        "status_code": 200,
+        "latency_ms": 40,
+        "attempts": 1,
+        "headers_sent": [
+          "Content-Type",
+          "x-pinecone-api-version"
+        ],
+        "auth_header_sent": false,
+        "cached": false
+      },
+      {
+        "seq": 13,
+        "connector": "pinecone",
+        "method": "POST",
+        "path": "/indexes/clausefork-clauses/namespaces/__default__/documents/search",
+        "status_code": 200,
+        "latency_ms": 66,
+        "attempts": 1,
+        "headers_sent": [
+          "Content-Type",
+          "x-pinecone-api-version"
+        ],
+        "auth_header_sent": false,
+        "cached": false
+      },
+      {
+        "seq": 14,
+        "connector": "pinecone",
+        "method": "POST",
+        "path": "/indexes/clausefork-clauses/namespaces/__default__/documents/search",
+        "status_code": 200,
+        "latency_ms": 62,
+        "attempts": 1,
+        "headers_sent": [
+          "Content-Type",
+          "x-pinecone-api-version"
+        ],
+        "auth_header_sent": false,
+        "cached": false
+      },
+      {
+        "seq": 15,
+        "connector": "pinecone",
+        "method": "POST",
+        "path": "/indexes/clausefork-clauses/namespaces/__default__/documents/search",
+        "status_code": 200,
+        "latency_ms": 90,
+        "attempts": 1,
+        "headers_sent": [
+          "Content-Type",
+          "x-pinecone-api-version"
+        ],
+        "auth_header_sent": false,
+        "cached": false
+      },
+      {
+        "seq": 16,
+        "connector": "pinecone",
+        "method": "POST",
+        "path": "/indexes/clausefork-clauses/namespaces/__default__/documents/search",
+        "status_code": 200,
+        "latency_ms": 40,
+        "attempts": 1,
+        "headers_sent": [
+          "Content-Type",
+          "x-pinecone-api-version"
+        ],
+        "auth_header_sent": false,
+        "cached": false
+      },
+      {
+        "seq": 17,
+        "connector": "gemini",
+        "method": "POST",
+        "path": "/v1beta/models/gemini-3.1-pro-preview:generateContent",
+        "status_code": 429,
+        "latency_ms": 71,
+        "attempts": 1,
+        "headers_sent": [],
+        "auth_header_sent": false,
+        "cached": false
+      },
+      {
+        "seq": 18,
+        "connector": "gemini",
+        "method": "POST",
+        "path": "/v1beta/models/gemini-3.1-pro-preview:generateContent",
+        "status_code": 429,
+        "latency_ms": 68,
+        "attempts": 2,
+        "headers_sent": [],
+        "auth_header_sent": false,
+        "cached": false
+      },
+      {
+        "seq": 19,
+        "connector": "gemini",
+        "method": "POST",
+        "path": "/v1beta/models/gemini-3.1-pro-preview:generateContent",
+        "status_code": 429,
+        "latency_ms": 74,
+        "attempts": 1,
+        "headers_sent": [],
+        "auth_header_sent": false,
+        "cached": false
+      },
+      {
+        "seq": 20,
+        "connector": "gemini",
+        "method": "POST",
+        "path": "/v1beta/models/gemini-3.1-pro-preview:generateContent",
+        "status_code": 429,
+        "latency_ms": 62,
+        "attempts": 2,
+        "headers_sent": [],
+        "auth_header_sent": false,
+        "cached": false
+      },
+      {
+        "seq": 21,
+        "connector": "gemini",
+        "method": "POST",
+        "path": "/v1beta/models/gemini-3.1-pro-preview:generateContent",
+        "status_code": 429,
+        "latency_ms": 71,
+        "attempts": 1,
+        "headers_sent": [],
+        "auth_header_sent": false,
+        "cached": false
+      },
+      {
+        "seq": 22,
+        "connector": "gemini",
+        "method": "POST",
+        "path": "/v1beta/models/gemini-3.1-pro-preview:generateContent",
+        "status_code": 429,
+        "latency_ms": 74,
+        "attempts": 2,
+        "headers_sent": [],
+        "auth_header_sent": false,
+        "cached": false
+      },
+      {
+        "seq": 23,
+        "connector": "deepgram",
+        "method": "POST",
+        "path": "/v1/speak?model=aura-2-thalia-en&encoding=linear16&container=wav",
+        "status_code": 200,
+        "latency_ms": 14303,
+        "attempts": 1,
+        "headers_sent": [
+          "Content-Type"
+        ],
+        "auth_header_sent": false,
+        "cached": false
+      }
+    ],
+    "degraded_flags": [],
+    "chain_head_hash": "de43c20e504676123278c44999e40fb7703262c7148c8548821db572a1e52e20",
+    "stable_digest": "79d727095ae6517faf79956920bc95dda87b87de77c22485b7b3010b8a566145",
+    "budget": {
+      "cap_usd_bp": 8000,
+      "est_spent_usd_bp": 559,
+      "reserved_usd_bp": 520,
+      "reconciled_usd_bp": null,
+      "llm_calls": 3,
+      "tts_calls": 4,
+      "stt_calls": 0,
+      "input_tokens_total": 1423,
+      "output_tokens_total": 0,
+      "cache_hits": 3,
+      "cache_misses": 11,
+      "kill_switch_level": "NORMAL"
+    },
+    "error_message": null
+  },
+  "events": [
+    {
+      "seq": 1,
+      "run_id": "cf_20261230_073101_35f1d3",
+      "timestamp_utc": "2026-12-30T07:31:02.225Z",
+      "state": "ATTEST_ZERO_SECRETS",
+      "event_type": "ZERO_SECRETS_ATTESTED",
+      "actor": "ENGINE",
+      "payload": {
+        "auth_headers_sent": 0,
+        "env_secret_matches": 0,
+        "workspace_secret_matches": 0
+      },
+      "payload_sha256": "f1e5e4230eb91003c7723534a709a650d746d080eb87162cf8c19094e0f7c99b",
+      "prev_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+      "event_hash": "190b7e8f07c59e28b5d2285653dd00f82743a598b07a481b628d5cc316c2ed06"
+    },
+    {
+      "seq": 2,
+      "run_id": "cf_20261230_073101_35f1d3",
+      "timestamp_utc": "2026-12-30T07:31:03.068Z",
+      "state": "INGESTING_POLICY",
+      "event_type": "POLICY_INGESTED",
+      "actor": "BOX_CONNECTOR",
+      "payload": {
+        "clause_count": 4,
+        "file_name": "FIN-SEC-2026_Payment_Security_Policy.md",
+        "injection_canaries_detected": 1,
+        "provider": "box"
+      },
+      "payload_sha256": "99c8f0b5a50b85c2bde2306c629a8563127e0466dfad336dcf63d3bd8a36555b",
+      "prev_hash": "190b7e8f07c59e28b5d2285653dd00f82743a598b07a481b628d5cc316c2ed06",
+      "event_hash": "da8ab91fc8f169daccc343b082f0943580c996accbde87725c2064bf6d8e7a30"
+    },
+    {
+      "seq": 3,
+      "run_id": "cf_20261230_073101_35f1d3",
+      "timestamp_utc": "2026-12-30T07:31:03.088Z",
+      "state": "INGESTING_REPO",
+      "event_type": "REPO_INGESTED",
+      "actor": "ENGINE",
+      "payload": {
+        "chunk_count": 5,
+        "code_injections_detected": 0,
+        "provider": "seed",
+        "repo": "GaneshEiGo/fintech-pay-core"
+      },
+      "payload_sha256": "3001379fa0781deece98bbf3841ad07a58ffc9d35d0e399839b25f7a912d3035",
+      "prev_hash": "da8ab91fc8f169daccc343b082f0943580c996accbde87725c2064bf6d8e7a30",
+      "event_hash": "c1427ed1c3c850a22bd5a2c8b338747fd29b1f5807bcc49ef44265eef0951aea"
+    },
+    {
+      "seq": 4,
+      "run_id": "cf_20261230_073101_35f1d3",
+      "timestamp_utc": "2026-12-30T07:31:03.854Z",
+      "state": "RETRIEVING_CLAUSES",
+      "event_type": "CLAUSES_MATCHED",
+      "actor": "PINECONE_CONNECTOR",
+      "payload": {
+        "backend": "PINECONE_2026_10_BM25",
+        "match_count": 3
+      },
+      "payload_sha256": "e6f09438a03ecdfd1ce879621e01be3db2a3aa5ff720cce68f8e5fb508f4f984",
+      "prev_hash": "c1427ed1c3c850a22bd5a2c8b338747fd29b1f5807bcc49ef44265eef0951aea",
+      "event_hash": "7b17c10111d279725a713323a46cbf6ecf5cb0b034001488dd1955a29cf65dcc"
+    },
+    {
+      "seq": 5,
+      "run_id": "cf_20261230_073101_35f1d3",
+      "timestamp_utc": "2026-12-30T07:31:03.856Z",
+      "state": "SCORING_DECISIONS",
+      "event_type": "DECISIONS_SCORED",
+      "actor": "ENGINE",
+      "payload": {
+        "abstentions": 0,
+        "gate_backend": "gemini-decision-1",
+        "gateway_called": false,
+        "violations": 3
+      },
+      "payload_sha256": "8a6c241068542c1c036080284e703b60035aeffacceb47e231d626dc9e2e1e3f",
+      "prev_hash": "7b17c10111d279725a713323a46cbf6ecf5cb0b034001488dd1955a29cf65dcc",
+      "event_hash": "657d9e6b879910ea296fdd3062e03219805f84ec96837e1009a0e119da6c3e08"
+    },
+    {
+      "seq": 6,
+      "run_id": "cf_20261230_073101_35f1d3",
+      "timestamp_utc": "2026-12-30T07:31:04.088Z",
+      "state": "BASELINE_TESTING",
+      "event_type": "BASELINE_TESTS_COMPLETED",
+      "actor": "SANDBOX_RUNNER",
+      "payload": {
+        "exit_code": 1,
+        "failed_node_ids": [
+          "tests/test_payment_service.py::TestPaymentService::test_decline_error_masks_pan_in_exception_and_logs",
+          "tests/test_payment_service.py::TestPaymentService::test_declined_charge_raises_masked_exception",
+          "tests/test_payment_service.py::TestPaymentService::test_idempotency_prevents_double_charge",
+          "tests/test_payment_service.py::TestPaymentService::test_idempotency_reused_key_with_modified_amount_raises_conflict",
+          "tests/test_payment_service.py::TestPaymentService::test_webhook_rejects_expired_replay",
+          "tests/test_payment_service.py::TestPaymentService::test_webhook_uses_constant_time_compare"
+        ],
+        "tests_failed": 6,
+        "tests_passed": 3,
+        "tests_total": 9
+      },
+      "payload_sha256": "da1aeb1705053974a45c665d253cc6219afe4b3b8eef57fd0245cfb35d31f972",
+      "prev_hash": "657d9e6b879910ea296fdd3062e03219805f84ec96837e1009a0e119da6c3e08",
+      "event_hash": "9e5e6355a26bf8c9b4c8f9621d317e5b973881c7b1b47766dc2d2a69a6ece944"
+    },
+    {
+      "seq": 7,
+      "run_id": "cf_20261230_073101_35f1d3",
+      "timestamp_utc": "2026-12-30T07:31:04.702Z",
+      "state": "PATCH_SYNTHESIS",
+      "event_type": "PATCH_SYNTHESIZED",
+      "actor": "ENGINE",
+      "payload": {
+        "attempt_number": 1,
+        "clause_id": "FIN-SEC-01",
+        "diff_sha256": "161d81a1678b777c05cebe0ae42ed6d96345150b7b1778d1a37de3ca781fc966",
+        "execution_origin": "DETERMINISTIC_SEED",
+        "gateway_called": false,
+        "model_used": "deterministic_seed_patcher",
+        "strategy": "MINIMAL_FIRST_PASS"
+      },
+      "payload_sha256": "cab6d51cab6576df6383710324a3caa7fb9b25a444a5bc9eb335c5d537355e2d",
+      "prev_hash": "9e5e6355a26bf8c9b4c8f9621d317e5b973881c7b1b47766dc2d2a69a6ece944",
+      "event_hash": "9a6cb606f061ca03731acc18aa1bc1b9d22fad07fdde0aa9f4d1fcf5efb24665"
+    },
+    {
+      "seq": 8,
+      "run_id": "cf_20261230_073101_35f1d3",
+      "timestamp_utc": "2026-12-30T07:31:04.926Z",
+      "state": "PATCH_ACCEPTED",
+      "event_type": "PATCH_VERIFIED_COMMITTED",
+      "actor": "SANDBOX_RUNNER",
+      "payload": {
+        "attempt_id": "att_fin-sec-01_1",
+        "clause_id": "FIN-SEC-01",
+        "fixed_tests": [
+          "tests/test_payment_service.py::TestPaymentService::test_webhook_rejects_expired_replay",
+          "tests/test_payment_service.py::TestPaymentService::test_webhook_uses_constant_time_compare"
+        ],
+        "tests_failed": 4,
+        "tests_passed": 5
+      },
+      "payload_sha256": "53f5f8e2ee81b5256bac5126db50c886175074d322c4d92683ffa02b04bd4fdd",
+      "prev_hash": "9a6cb606f061ca03731acc18aa1bc1b9d22fad07fdde0aa9f4d1fcf5efb24665",
+      "event_hash": "2dc4b459281c5d7dc231d04e934ee6028d26a2b5e25143276d02e69d66dad51f"
+    },
+    {
+      "seq": 9,
+      "run_id": "cf_20261230_073101_35f1d3",
+      "timestamp_utc": "2026-12-30T07:31:04.927Z",
+      "state": "PATCH_SYNTHESIS",
+      "event_type": "PATCH_SYNTHESIZED",
+      "actor": "ENGINE",
+      "payload": {
+        "attempt_number": 1,
+        "clause_id": "FIN-SEC-02",
+        "diff_sha256": "68c36c80f17cf98f4bd4a854d5e39e1217b3751529c8d7a5ac85fbb0d321a66b",
+        "execution_origin": "DETERMINISTIC_SEED",
+        "gateway_called": false,
+        "model_used": "deterministic_seed_patcher:minimal_first_pass",
+        "strategy": "MINIMAL_FIRST_PASS"
+      },
+      "payload_sha256": "513e992226b62efe3ca158f7f4113244d21805f1d47c43fa2bcfde70ced419f2",
+      "prev_hash": "2dc4b459281c5d7dc231d04e934ee6028d26a2b5e25143276d02e69d66dad51f",
+      "event_hash": "b306c6e96e0a593ac25b3aa087dbcbe2d998ce0f2646b6b4130e6ae4b784ad95"
+    },
+    {
+      "seq": 10,
+      "run_id": "cf_20261230_073101_35f1d3",
+      "timestamp_utc": "2026-12-30T07:31:05.153Z",
+      "state": "ROLLBACK_REJECTED",
+      "event_type": "PATCH_ROLLED_BACK",
+      "actor": "SANDBOX_RUNNER",
+      "payload": {
+        "attempt_id": "att_fin-sec-02_1",
+        "clause_id": "FIN-SEC-02",
+        "failed_tests": [
+          "tests/test_payment_service.py::TestPaymentService::test_decline_error_masks_pan_in_exception_and_logs",
+          "tests/test_payment_service.py::TestPaymentService::test_declined_charge_raises_masked_exception",
+          "tests/test_payment_service.py::TestPaymentService::test_idempotency_reused_key_with_modified_amount_raises_conflict"
+        ],
+        "reason": "Clause FIN-SEC-02 tests still failing: ['tests/test_payment_service.py::TestPaymentService::test_idempotency_reused_key_with_modified_amount_raises_conflict']",
+        "rollback_confirmed": true
+      },
+      "payload_sha256": "e02091a0fda65546009301d0fb0a8d85b487beb18c86aa706a5052e22593bedd",
+      "prev_hash": "b306c6e96e0a593ac25b3aa087dbcbe2d998ce0f2646b6b4130e6ae4b784ad95",
+      "event_hash": "aac48dd081fb5d9f5b0dd7028a7f9493929f00dca438c70ef26724589156069a"
+    },
+    {
+      "seq": 11,
+      "run_id": "cf_20261230_073101_35f1d3",
+      "timestamp_utc": "2026-12-30T07:31:05.840Z",
+      "state": "PATCH_SYNTHESIS",
+      "event_type": "PATCH_SYNTHESIZED",
+      "actor": "ENGINE",
+      "payload": {
+        "attempt_number": 2,
+        "clause_id": "FIN-SEC-02",
+        "diff_sha256": "9306cac6a5eb8f26c195b0aff6844c05fbe2a27dcb1929d5fe02f86b44fc234c",
+        "execution_origin": "DETERMINISTIC_SEED",
+        "gateway_called": false,
+        "model_used": "deterministic_seed_patcher",
+        "strategy": "DIAGNOSTIC_GUIDED_RETRY"
+      },
+      "payload_sha256": "f345618521f53dd74991acd34ad8c215c2380950acd653509caba6a07b401a3d",
+      "prev_hash": "aac48dd081fb5d9f5b0dd7028a7f9493929f00dca438c70ef26724589156069a",
+      "event_hash": "de2987fed8307c0cd5afa89eaba38382313b77a3c5ddd1287ce9b4cf4a1532f4"
+    },
+    {
+      "seq": 12,
+      "run_id": "cf_20261230_073101_35f1d3",
+      "timestamp_utc": "2026-12-30T07:31:06.063Z",
+      "state": "PATCH_ACCEPTED",
+      "event_type": "PATCH_VERIFIED_COMMITTED",
+      "actor": "SANDBOX_RUNNER",
+      "payload": {
+        "attempt_id": "att_fin-sec-02_2",
+        "clause_id": "FIN-SEC-02",
+        "fixed_tests": [
+          "tests/test_payment_service.py::TestPaymentService::test_idempotency_prevents_double_charge",
+          "tests/test_payment_service.py::TestPaymentService::test_idempotency_reused_key_with_modified_amount_raises_conflict"
+        ],
+        "tests_failed": 2,
+        "tests_passed": 7
+      },
+      "payload_sha256": "b2fb23e05cd1fc73083a7ade793f24dd81b4a7c82d23b88116c42428a818f08a",
+      "prev_hash": "de2987fed8307c0cd5afa89eaba38382313b77a3c5ddd1287ce9b4cf4a1532f4",
+      "event_hash": "5a0cb7948568ee1fc33e53ee8fd3a655d5120ca7e24a668525da72daf58bfc47"
+    },
+    {
+      "seq": 13,
+      "run_id": "cf_20261230_073101_35f1d3",
+      "timestamp_utc": "2026-12-30T07:31:06.751Z",
+      "state": "PATCH_SYNTHESIS",
+      "event_type": "PATCH_SYNTHESIZED",
+      "actor": "ENGINE",
+      "payload": {
+        "attempt_number": 1,
+        "clause_id": "FIN-SEC-03",
+        "diff_sha256": "9159db65e1c5fd82d0096f27b071fedb9adfd2a04cf6e9065c09c862a3f5a3e5",
+        "execution_origin": "DETERMINISTIC_SEED",
+        "gateway_called": false,
+        "model_used": "deterministic_seed_patcher",
+        "strategy": "MINIMAL_FIRST_PASS"
+      },
+      "payload_sha256": "7330de4dbd9df083d5c84bf98883934d145c67d5a02085b59429f5e897698ec7",
+      "prev_hash": "5a0cb7948568ee1fc33e53ee8fd3a655d5120ca7e24a668525da72daf58bfc47",
+      "event_hash": "92017a68455dafb7950492a6a91c071f85c249639b14d039679e6b0dcce1dc7d"
+    },
+    {
+      "seq": 14,
+      "run_id": "cf_20261230_073101_35f1d3",
+      "timestamp_utc": "2026-12-30T07:31:06.985Z",
+      "state": "PATCH_ACCEPTED",
+      "event_type": "PATCH_VERIFIED_COMMITTED",
+      "actor": "SANDBOX_RUNNER",
+      "payload": {
+        "attempt_id": "att_fin-sec-03_1",
+        "clause_id": "FIN-SEC-03",
+        "fixed_tests": [
+          "tests/test_payment_service.py::TestPaymentService::test_decline_error_masks_pan_in_exception_and_logs",
+          "tests/test_payment_service.py::TestPaymentService::test_declined_charge_raises_masked_exception"
+        ],
+        "tests_failed": 0,
+        "tests_passed": 9
+      },
+      "payload_sha256": "111eb82c0170cdaf9dc7c01673630007c156efd3544daf12b2385281530b91d5",
+      "prev_hash": "92017a68455dafb7950492a6a91c071f85c249639b14d039679e6b0dcce1dc7d",
+      "event_hash": "fa6317215a26f2148386a57e5cd01e5549fae39b29eaedfa22ec4ff2d397c1c9"
+    },
+    {
+      "seq": 15,
+      "run_id": "cf_20261230_073101_35f1d3",
+      "timestamp_utc": "2026-12-30T07:31:21.497Z",
+      "state": "SYNTHESIZING_BRIEFING",
+      "event_type": "BRIEFING_SYNTHESIZED",
+      "actor": "DEEPGRAM_CONNECTOR",
+      "payload": {
+        "cache_hit": false,
+        "wav_bytes": 2113964
+      },
+      "payload_sha256": "9606dfa0b1bc4b9bb9ff255936bee5edc8a55955c944ccafcf6e2484ea09f557",
+      "prev_hash": "fa6317215a26f2148386a57e5cd01e5549fae39b29eaedfa22ec4ff2d397c1c9",
+      "event_hash": "963aa43c5012387087228437f3d735bd344bb7a82604ecc3da95aeea902915cf"
+    },
+    {
+      "seq": 16,
+      "run_id": "cf_20261230_073101_35f1d3",
+      "timestamp_utc": "2026-12-30T07:31:31.470Z",
+      "state": "PUBLISHING_BOX_DOSSIER",
+      "event_type": "BOX_DOSSIER_UPLOADED",
+      "actor": "BOX_CONNECTOR",
+      "payload": {
+        "file_count": 9,
+        "folder_name": "fintech-pay-core__cf_20261230_073101_35f1d3"
+      },
+      "payload_sha256": "0566d5a5a72cb1880162e90361832a26200b4eb239c39481d5d4565893128f87",
+      "prev_hash": "963aa43c5012387087228437f3d735bd344bb7a82604ecc3da95aeea902915cf",
+      "event_hash": "4b494f80de6d98670484fda141823c991aada081ef4c137b23fc97d4dfe3d356"
+    },
+    {
+      "seq": 17,
+      "run_id": "cf_20261230_073101_35f1d3",
+      "timestamp_utc": "2026-12-30T07:31:31.471Z",
+      "state": "COMPLETED",
+      "event_type": "RUN_FINALIZED",
+      "actor": "ENGINE",
+      "payload": {
+        "degraded_flags": [],
+        "status": "COMPLETED",
+        "violations_verified": 3
+      },
+      "payload_sha256": "7583121ad1b98b35b34f0cd44d754195324c65e4144ad5dcccdd207c73ee939d",
+      "prev_hash": "4b494f80de6d98670484fda141823c991aada081ef4c137b23fc97d4dfe3d356",
+      "event_hash": "de43c20e504676123278c44999e40fb7703262c7148c8548821db572a1e52e20"
+    }
+  ],
+  "chain_verification": {
+    "valid": true,
+    "broken_seq": null,
+    "reason": "All hash links and payload digests verified",
+    "events_checked": 17,
+    "head_hash": "de43c20e504676123278c44999e40fb7703262c7148c8548821db572a1e52e20"
+  }
+}
